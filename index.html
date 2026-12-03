@@ -332,7 +332,10 @@ details.more summary::-webkit-details-marker{display:none}
 <script>
 // Synchronisation Supabase : renseigner l'URL du projet et la clé "anon" (voir README.md).
 // Laissés vides, l'application fonctionne en local uniquement, sur cet appareil.
-const CONFIG = { url: '', anonKey: '' };
+const CONFIG = {
+  url: 'https://khiikjnjqtmleamgizjn.supabase.co',
+  anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtoaWlram5qcXRtbGVhbWdpempuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyOTM4NDcsImV4cCI6MjExMTg2OTg0N30.EtJ1P4OwxkXSO-JTq8DS32vbfLlV3k_NTcwfQAhpJnk',
+};
 
 const KEY = 'ardoise.v2', SKEY = 'ardoise.session';
 const KINDS = ['products', 'clients', 'entries', 'payments', 'services'];
