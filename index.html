@@ -1240,6 +1240,26 @@ addEventListener('hashchange', () => {
   document.querySelectorAll('[data-keep=catalog],[data-keep=ticket]').forEach(el => el.scrollTop = 0);
   scrollTo(0, 0);
 });
+// Balayage horizontal : passe à l'onglet voisin (Clients ↔ Caisse ↔ Produits).
+// Ignoré dans les champs, les fenêtres et les zones qui défilent elles-mêmes à l'horizontale.
+const TABS = ['', 'caisse', 'produits'];
+let swipe = null;
+app.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  swipe = e.touches.length === 1 && !t.target.closest('input, textarea, select, .amount') ? { x: t.clientX, y: t.clientY, at: Date.now(), el: t.target } : null;
+}, { passive: true });
+app.addEventListener('touchend', e => {
+  if (!swipe || dlg.open || !session && CONFIG.url || session?.mustChange) return;
+  const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+  if (Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - swipe.at > 700) return;
+  for (let el = swipe.el; el && el !== app; el = el.parentElement) if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return;
+  const [, route = ''] = location.hash.split('/');
+  const next = TABS[TABS.indexOf(route === 'c' ? '' : route === 'ticket' ? 'caisse' : route) + (dx < 0 ? 1 : -1)];
+  if (next === undefined) return;
+  location.hash = '#/' + next;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    app.animate([{ transform: `translateX(${dx < 0 ? 40 : -40}px)`, opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'ease-out' });
+}, { passive: true });
 addEventListener('online', syncNow);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
 setInterval(syncNow, 30000);
