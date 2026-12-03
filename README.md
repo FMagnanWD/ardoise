@@ -24,6 +24,14 @@ Sans configuration Supabase, l'application fonctionne en local uniquement.
 - Supabase : projet `ardoise` (`khiikjnjqtmleamgizjn`, région Paris). Inscriptions fermées. Connexion par identifiant : `caisse` correspond au compte `caisse@ardoise.local` (Authentication → Users).
 - Mot de passe de la base : trousseau macOS, élément `ardoise-supabase-db`.
 
+## Mot de passe du compte
+
+Il n'y a pas d'adresse e-mail, donc pas de « mot de passe oublié » automatique.
+
+- La personne qui utilise la caisse change son mot de passe dans l'app : point de synchronisation (en bas du rail) → *Changer le mot de passe*.
+- Pour remettre la caisse à quelqu'un, ou s'il a oublié son mot de passe : `scripts/reinitialiser-mot-de-passe.sh [identifiant]`. Le script affiche un mot de passe provisoire ; à la connexion suivante, l'app oblige à en choisir un nouveau, que l'installateur ne connaît pas.
+- Avant de remettre la caisse, se déconnecter de ses propres appareils : un appareil déjà connecté verrait lui aussi l'écran « Choisis ton mot de passe » (au plus tard une heure après la réinitialisation).
+
 ## Mise en ligne (nouvelle installation)
 
 1. Créer un projet sur supabase.com (offre gratuite).

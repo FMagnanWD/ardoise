@@ -266,6 +266,7 @@ details.more summary::-webkit-details-marker{display:none}
 #toast{position:fixed;left:16px;right:16px;top:calc(16px + env(safe-area-inset-top));z-index:20;display:flex;align-items:center;gap:14px;width:fit-content;max-width:480px;margin:0 auto;padding:8px 8px 8px 18px;border-radius:16px;background:#1c1c1e;color:#fff;box-shadow:0 10px 40px rgba(0,0,0,.3);opacity:0;pointer-events:none;transform:translateY(-20px);transition:.22s}
 #toast.show{opacity:1;pointer-events:auto;transform:none}
 #toast span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast:not(:has(button)){padding:12px 18px}
 #toast button{height:38px;padding:0 14px;border:0;border-radius:11px;background:rgba(255,255,255,.14);color:#fff;font-weight:600}
 @media (prefers-color-scheme:dark){#toast{background:#3a3a3c}}
 
@@ -531,12 +532,41 @@ async function auth(grant, body) {
   });
   const j = await r.json();
   if (!r.ok) throw Object.assign(new Error(j.error_description || j.msg || 'Connexion refusée'), { auth: true });
-  session = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at, email: j.user?.email };
+  // must_change_password est posé par scripts/reinitialiser-mot-de-passe.sh : le mot de passe provisoire doit être remplacé.
+  session = {
+    access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at,
+    email: j.user?.email, mustChange: !!j.user?.user_metadata?.must_change_password,
+  };
   localStorage.setItem(SKEY, JSON.stringify(session));
 }
 
-async function api(path, opts = {}, retry = true) {
+const freshToken = async () => {
   if (session.expires_at * 1000 < Date.now() + 60000) await auth('refresh_token', { refresh_token: session.refresh_token });
+};
+
+const PASSWORD_ERRORS = {
+  same_password: 'Le nouveau mot de passe doit être différent de l’ancien.',
+  weak_password: 'Mot de passe trop faible : 8 caractères minimum.',
+};
+
+async function setPassword(password) {
+  await freshToken();
+  const r = await fetch(`${CONFIG.url}/auth/v1/user`, {
+    method: 'PUT',
+    headers: { apikey: CONFIG.anonKey, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password, data: { must_change_password: false } }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(PASSWORD_ERRORS[j.error_code] ?? j.msg ?? 'Échec du changement de mot de passe.');
+  session.mustChange = false;
+  localStorage.setItem(SKEY, JSON.stringify(session));
+}
+
+const checkNewPassword = (pw, confirm) =>
+  pw.length < 8 ? 'Au moins 8 caractères.' : pw !== confirm ? 'Les deux mots de passe ne sont pas identiques.' : '';
+
+async function api(path, opts = {}, retry = true) {
+  await freshToken();
   const r = await fetch(`${CONFIG.url}/rest/v1/${path}`, {
     ...opts,
     headers: { apikey: CONFIG.anonKey, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json', ...opts.headers },
@@ -700,12 +730,14 @@ function bindKeypad(f) {
 const toastEl = $('#toast');
 let toastTimer;
 function toast(msg, undo) {
-  toastEl.innerHTML = `<span>${msg}</span><button>Annuler</button>`;
-  toastEl.querySelector('button').onclick = () => { undo(); save(); render(); toastEl.classList.remove('show'); };
+  toastEl.innerHTML = `<span>${msg}</span>${undo ? '<button>Annuler</button>' : ''}`;
+  if (undo) toastEl.querySelector('button').onclick = () => { undo(); save(); render(); toastEl.classList.remove('show'); };
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 4000);
 }
+const notice = msg => toast(msg);
+
 
 function openCaisse(then) {
   sheet({
@@ -738,6 +770,7 @@ function render() {
   const tab = route === 'c' ? '' : route === 'ticket' ? 'caisse' : route;
   document.querySelectorAll('.rail a.tab').forEach(a => a.classList.toggle('on', a.dataset.r === tab));
   if (CONFIG.url && !session) viewLogin();
+  else if (session?.mustChange) viewNewPassword();
   else ({ c: () => viewPos(id), caisse: viewCaisse, ticket: () => viewReceipt(id), produits: viewProducts }[route] ?? (() => viewPos(null)))();
   for (const [k, top] of keep) { const el = $(`[data-keep="${k}"]`); if (el) el.scrollTop = top; }
 }
@@ -746,7 +779,17 @@ function viewLogin() {
   app.innerHTML = `<div class="login"><form id="fLogin"><div class="logo">A</div><h1>Ardoise</h1><p class="sub">Connecte-toi pour retrouver ta caisse sur tous tes appareils.</p>
     <label class="f">Identifiant<input name="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
     <label class="f">Mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
-    <p class="err" id="loginErr"></p><button class="btn primary xl">Se connecter</button></form></div>`;
+    <p class="err" id="loginErr"></p><button class="btn primary xl">Se connecter</button>
+    <p class="sub" style="margin:16px 0 0;font-size:13px">Mot de passe oublié ? Demande à la personne qui a installé l’app de le réinitialiser.</p></form></div>`;
+}
+
+function viewNewPassword() {
+  app.innerHTML = `<div class="login"><form id="fNewPw"><div class="logo">A</div><h1>Choisis ton mot de passe</h1>
+    <p class="sub">Tu t’es connecté avec un mot de passe provisoire. Choisis le tien : personne d’autre ne le connaîtra. Garde-le bien, il n’y a pas de récupération par e-mail.</p>
+    <input type="text" name="username" value="${esc(loginName(session.email))}" autocomplete="username" hidden>
+    <label class="f">Nouveau mot de passe<input name="pw" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label class="f">Confirmer<input name="confirm" type="password" autocomplete="new-password" minlength="8" required></label>
+    <p class="err" id="pwErr"></p><button class="btn primary xl">Enregistrer</button></form></div>`;
 }
 
 function viewPos(id) {
@@ -979,11 +1022,37 @@ function syncSheet() {
   sheet({
     title: 'Synchronisation',
     body: `<div class="sumlist"><div class="sum"><span>Compte</span><b>${esc(loginName(session.email))}</b></div><div class="sum"><span>État</span><b>${esc($('#syncBtn').title)}</b></div></div>
-      ${sync.error ? `<p class="hint">${esc(sync.error)}</p>` : ''}<button type="button" class="btn ghost-danger wide" id="logoutBtn">Se déconnecter</button>`,
+      ${sync.error ? `<p class="hint">${esc(sync.error)}</p>` : ''}
+      <button type="button" class="btn wide" id="pwBtn" style="margin-bottom:8px">Changer le mot de passe</button>
+      <button type="button" class="btn ghost-danger wide" id="logoutBtn">Se déconnecter</button>`,
     ok: pending().length ? 'Envoyer maintenant' : 'Synchroniser',
     onOk: () => { syncNow(); },
   });
   $('#logoutBtn').onclick = logout;
+  $('#pwBtn').onclick = passwordSheet;
+}
+
+function passwordSheet() {
+  const f = sheet({
+    title: 'Changer le mot de passe',
+    body: `<input type="text" name="username" value="${esc(loginName(session.email))}" autocomplete="username" hidden>
+      <label class="f">Mot de passe actuel<input name="current" type="password" autocomplete="current-password" required></label>
+      <label class="f">Nouveau mot de passe<input name="pw" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label class="f">Confirmer<input name="confirm" type="password" autocomplete="new-password" minlength="8" required></label>
+      <p class="hint" id="pwErr" style="color:var(--bad)"></p>`,
+    ok: 'Changer le mot de passe',
+    // Traitement asynchrone : on garde la fenêtre ouverte et on la ferme nous-mêmes en cas de succès.
+    onOk: fd => {
+      const err = checkNewPassword(fd.get('pw'), fd.get('confirm'));
+      if (err) { f.querySelector('#pwErr').textContent = err; return false; }
+      auth('password', { email: session.email, password: fd.get('current') })
+        .catch(() => { throw new Error('Mot de passe actuel incorrect.'); })
+        .then(() => setPassword(fd.get('pw')))
+        .then(() => { dlg.close(); notice('Mot de passe changé'); })
+        .catch(e => { f.querySelector('#pwErr').textContent = e.message; });
+      return false;
+    },
+  });
 }
 
 const actions = {
@@ -1147,6 +1216,14 @@ app.addEventListener('submit', async e => {
       if (!store.lastPull && !db.clients.length) { store = { db: emptyDb(), snap: {}, lastPull: null }; db = store.db; }
       render(); syncNow();
     } catch (err) { $('#loginErr').textContent = err.auth ? 'Identifiant ou mot de passe incorrect.' : 'Connexion impossible (réseau ?).'; }
+  }
+  if (e.target.id === 'fNewPw') {
+    const err = checkNewPassword(fd.get('pw'), fd.get('confirm'));
+    if (err) { $('#pwErr').textContent = err; return; }
+    try {
+      await setPassword(fd.get('pw'));
+      render(); notice('Mot de passe enregistré');
+    } catch (e2) { $('#pwErr').textContent = e2.message; }
   }
 });
 
