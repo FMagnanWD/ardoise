@@ -1,6 +1,6 @@
 // Garde l'application en cache pour qu'elle s'ouvre même sans réseau.
 // Réseau d'abord (pour recevoir les mises à jour), cache si le réseau échoue ou traîne plus de 3 s.
-const CACHE = 'ardoise-v4';
+const CACHE = 'ardoise-v5';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon.png'];
 
 self.addEventListener('install', e => {

@@ -923,7 +923,7 @@ function viewCaisse() {
       const st = serviceStats(s);
       return `<details class="svc"><summary><span class="grow"><span class="nm">${dayLabel(s.date)}</span><span class="sub">${hm(s.openedAt)} → ${s.closedAt ? hm(s.closedAt) : 'en cours'} · ${st.clientIds.length} client${st.clientIds.length > 1 ? 's' : ''}</span></span>
         <span class="r"><b>${eur(st.consumed)}</b>${st.cashed ? `<span class="badge green">+${eur(st.cashed)} encaissé</span>` : ''}</span>${icon('chev')}</summary>
-        <div class="body">${serviceDetail(s) || '<p class="muted">Aucune saisie.</p>'}<p><a class="btn sm" href="#/ticket/${s.id}">${icon('receipt')}Voir le ticket</a></p></div></details>`;
+        <div class="body">${serviceDetail(s) || '<p class="muted">Aucune saisie.</p>'}<p><a class="btn sm" href="#/ticket/${s.id}">${icon('receipt')}Voir le ticket</a>${st.ents.length || st.pays.length ? '' : ` <button class="btn sm ghost-danger" data-act="delService" data-id="${s.id}">${icon('trash')}Supprimer</button>`}</p></div></details>`;
     }).join('') || '<p class="hint">Aucune caisse ce mois-ci.</p>'}
     ${loosePays.length || looseEnts.length ? `<details class="svc"><summary><span class="grow"><span class="nm">Hors caisse</span><span class="sub">Saisies et règlements faits caisse fermée</span></span>
       <span class="r"><b>${eur(sum(looseEnts, e => e.price * e.qty))}</b>${loosePays.length ? `<span class="badge green">+${eur(sum(loosePays, p => p.amount))}</span>` : ''}</span>${icon('chev')}</summary><div class="body">
@@ -1158,6 +1158,13 @@ const actions = {
         location.hash = '#/ticket/' + s.id;
       },
     });
+  },
+  // Seule une caisse sans saisie ni règlement peut être supprimée (ouverture par erreur ou de test).
+  delService: t => {
+    const s = db.services.find(x => x.id === t.dataset.id);
+    db.services = db.services.filter(x => x !== s);
+    save(); render();
+    toast('Caisse supprimée', () => db.services.push(s));
   },
   month: t => { ui.month = shiftMonth(ui.month, +t.dataset.d); render(); },
   print: () => print(),
