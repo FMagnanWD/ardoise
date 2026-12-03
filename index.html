@@ -29,7 +29,7 @@
   --shadow:none;
 }}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;overscroll-behavior:none;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 button:disabled{opacity:.35;cursor:default}
@@ -43,8 +43,10 @@ b,.amt,.num{font-variant-numeric:tabular-nums}
 .muted{color:var(--text-2)}
 
 /* Coquille : rail de navigation à gauche, barre d'onglets en bas sur téléphone */
-.app{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);min-height:100dvh}
-.rail{position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;align-items:center;gap:6px;padding:calc(16px + env(safe-area-inset-top)) 0 calc(16px + env(safe-area-inset-bottom));background:var(--surface);border-right:1px solid var(--sep);z-index:10}
+/* Seul #app défile : la page elle-même ne bouge jamais, même pendant un balayage. */
+.app{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);height:100%;overflow:hidden}
+#app{overflow:hidden auto;overscroll-behavior:contain;container-type:size}
+.rail{display:flex;flex-direction:column;align-items:center;gap:6px;padding:calc(16px + env(safe-area-inset-top)) 0 calc(16px + env(safe-area-inset-bottom));background:var(--surface);border-right:1px solid var(--sep);z-index:10}
 .logo{width:46px;height:46px;border-radius:14px;background:var(--text);color:var(--bg);display:grid;place-items:center;font:700 24px/1 Georgia,serif;margin-bottom:18px}
 .tab{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;width:70px;padding:10px 0 8px;border:0;border-radius:16px;background:none;color:var(--text-2);font-size:11px;font-weight:600}
 .tab .i{width:24px;height:24px}
@@ -79,7 +81,7 @@ b,.amt,.num{font-variant-numeric:tabular-nums}
 .av.sm{width:30px;height:30px;font-size:11px}
 
 /* Écran de caisse : clients | produits | ticket */
-.pos{display:grid;grid-template-columns:300px minmax(0,1fr) 370px;height:100dvh}
+.pos{display:grid;grid-template-columns:300px minmax(0,1fr) 370px;height:100%}
 .pos.solo{grid-template-columns:300px minmax(0,1fr)}
 .clients{overflow:auto;background:var(--surface);border-right:1px solid var(--sep)}
 .pane-head{position:sticky;top:0;z-index:1;padding:calc(22px + env(safe-area-inset-top)) 16px 10px;background:color-mix(in srgb,var(--surface) 86%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
@@ -220,7 +222,7 @@ details.svc[open] summary>.i{transform:rotate(90deg)}
 .receipt .tb{font-weight:700}
 .receipt .tc{text-align:center}
 .receipt .muted{color:#555}
-.login{display:grid;place-items:center;min-height:100dvh;padding:24px}
+.login{display:grid;place-items:center;min-height:100%;padding:24px}
 .login form{width:min(380px,100%);padding:32px 28px;border-radius:26px;background:var(--surface);box-shadow:var(--shadow);text-align:center}
 .login .logo{margin:0 auto 16px;width:60px;height:60px;border-radius:18px;font-size:32px}
 .login h1{font-size:28px}
@@ -277,8 +279,8 @@ details.more summary::-webkit-details-marker{display:none}
 }
 /* iPad à la verticale : le ticket passe sous les produits */
 @media (max-width:1023px){
-  .pos,.pos.solo{grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"c k" "c t";height:auto;min-height:100dvh}
-  .clients{grid-area:c;position:sticky;top:0;height:100dvh}
+  .pos,.pos.solo{grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"c k" "c t";height:auto;min-height:100%}
+  .clients{grid-area:c;position:sticky;top:0;height:100cqh}
   .catalog{grid-area:k;overflow:visible;padding-bottom:16px}
   .empty-state{grid-row:1/3}
   .ticket{grid-area:t;margin:0 24px 24px;border:0;border-radius:22px;box-shadow:var(--shadow)}
@@ -319,6 +321,7 @@ details.more summary::-webkit-details-marker{display:none}
 }
 @media print{
   .rail,.noprint{display:none!important}
+  html,body,.app,#app{height:auto;overflow:visible;container-type:normal}
   .app{display:block}
   body{background:#fff}
   .page{padding:0}
@@ -1238,7 +1241,7 @@ addEventListener('hashchange', () => {
   ui.noteDate = null; ui.tab = 'note';
   render();
   document.querySelectorAll('[data-keep=catalog],[data-keep=ticket]').forEach(el => el.scrollTop = 0);
-  scrollTo(0, 0);
+  app.scrollTo(0, 0);
 });
 // Balayage horizontal : passe à l'onglet voisin (Clients ↔ Caisse ↔ Produits).
 // Ignoré dans les champs, les fenêtres et les zones qui défilent elles-mêmes à l'horizontale.
