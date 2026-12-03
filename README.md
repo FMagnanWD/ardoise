@@ -20,7 +20,7 @@ Sans configuration Supabase, l'application fonctionne en local uniquement.
 ## En ligne
 
 - Application : https://fmagnanwd.github.io/ardoise/ (GitHub Pages, branche `main`, publiée à chaque push).
-- Supabase : projet `ardoise` (`khiikjnjqtmleamgizjn`, région Paris). Inscriptions fermées ; le compte se crée dans Authentication → Users.
+- Supabase : projet `ardoise` (`khiikjnjqtmleamgizjn`, région Paris). Inscriptions fermées. Connexion par identifiant : `caisse` correspond au compte `caisse@ardoise.local` (Authentication → Users).
 - Mot de passe de la base : trousseau macOS, élément `ardoise-supabase-db`.
 
 ## Mise en ligne (nouvelle installation)

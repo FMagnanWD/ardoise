@@ -338,6 +338,10 @@ const CONFIG = {
 };
 
 const KEY = 'ardoise.v2', SKEY = 'ardoise.session';
+// Supabase exige une adresse e-mail : un identifiant simple (« caisse ») devient caisse@ardoise.local.
+const LOGIN_DOMAIN = 'ardoise.local';
+const loginEmail = id => id.includes('@') ? id.trim() : `${id.trim().toLowerCase()}@${LOGIN_DOMAIN}`;
+const loginName = email => email?.endsWith('@' + LOGIN_DOMAIN) ? email.split('@')[0] : email ?? '';
 const KINDS = ['products', 'clients', 'entries', 'payments', 'services'];
 const MODES = ['Espèces', 'CB', 'Chèque', 'Virement', 'Autre'];
 
@@ -740,7 +744,7 @@ function render() {
 
 function viewLogin() {
   app.innerHTML = `<div class="login"><form id="fLogin"><div class="logo">A</div><h1>Ardoise</h1><p class="sub">Connecte-toi pour retrouver ta caisse sur tous tes appareils.</p>
-    <label class="f">E-mail<input name="email" type="email" autocomplete="username" required></label>
+    <label class="f">Identifiant<input name="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
     <label class="f">Mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
     <p class="err" id="loginErr"></p><button class="btn primary xl">Se connecter</button></form></div>`;
 }
@@ -974,7 +978,7 @@ function syncSheet() {
   if (!session) return;
   sheet({
     title: 'Synchronisation',
-    body: `<div class="sumlist"><div class="sum"><span>Compte</span><b>${esc(session.email ?? '')}</b></div><div class="sum"><span>État</span><b>${esc($('#syncBtn').title)}</b></div></div>
+    body: `<div class="sumlist"><div class="sum"><span>Compte</span><b>${esc(loginName(session.email))}</b></div><div class="sum"><span>État</span><b>${esc($('#syncBtn').title)}</b></div></div>
       ${sync.error ? `<p class="hint">${esc(sync.error)}</p>` : ''}<button type="button" class="btn ghost-danger wide" id="logoutBtn">Se déconnecter</button>`,
     ok: pending().length ? 'Envoyer maintenant' : 'Synchroniser',
     onOk: () => { syncNow(); },
@@ -1138,11 +1142,11 @@ app.addEventListener('submit', async e => {
   }
   if (e.target.id === 'fLogin') {
     try {
-      await auth('password', { email: fd.get('email'), password: fd.get('password') });
+      await auth('password', { email: loginEmail(fd.get('email')), password: fd.get('password') });
       // Appareil neuf : on part des données du serveur plutôt que des produits par défaut.
       if (!store.lastPull && !db.clients.length) { store = { db: emptyDb(), snap: {}, lastPull: null }; db = store.db; }
       render(); syncNow();
-    } catch (err) { $('#loginErr').textContent = err.auth ? 'E-mail ou mot de passe incorrect.' : 'Connexion impossible (réseau ?).'; }
+    } catch (err) { $('#loginErr').textContent = err.auth ? 'Identifiant ou mot de passe incorrect.' : 'Connexion impossible (réseau ?).'; }
   }
 });
 
