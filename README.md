@@ -23,6 +23,7 @@ Sans configuration Supabase, l'application fonctionne en local uniquement.
 - Publier une nouvelle version : copier `index.html`, `sw.js`, `manifest.webmanifest` et `icon.png` dans un dossier vide, puis `npx wrangler@4 pages deploy <dossier> --project-name ardoisebar --branch main`.
 - Supabase : projet `ardoise` (`khiikjnjqtmleamgizjn`, région Paris). Inscriptions fermées. Connexion par identifiant : `caisse` correspond au compte `caisse@ardoise.local` (Authentication → Users).
 - Mot de passe de la base : trousseau macOS, élément `ardoise-supabase-db`.
+- Anti-pause : le Worker Cloudflare `ardoise-keepalive` (dossier `keepalive/`) interroge la base tous les 3 jours pour que le projet gratuit ne soit pas mis en pause pendant une fermeture. Publier une modification : `cd keepalive && npx wrangler@4 deploy`.
 
 ## Mot de passe du compte
 
