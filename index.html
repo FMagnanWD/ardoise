@@ -269,6 +269,11 @@ details.more summary::-webkit-details-marker{display:none}
 #toast.show{opacity:1;pointer-events:auto;transform:none}
 #toast span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #toast:not(:has(button)){padding:12px 18px}
+.ptr{position:fixed;top:calc(env(safe-area-inset-top) - 44px);left:50%;z-index:30;display:grid;place-items:center;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:var(--elev);box-shadow:0 4px 16px rgba(0,0,0,.18);color:var(--text-2);opacity:0;pointer-events:none;transition:transform .25s,opacity .25s}
+.ptr.pulling{transition:none}
+.ptr.ready{color:var(--accent)}
+.ptr.spin svg{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 #toast button{height:38px;padding:0 14px;border:0;border-radius:11px;background:rgba(255,255,255,.14);color:#fff;font-weight:600}
 @media (prefers-color-scheme:dark){#toast{background:#3a3a3c}}
 
@@ -382,6 +387,7 @@ const hash = s => {
 const hueOf = s => parseInt(hash(s).slice(0, 4), 36) % 360;
 
 const ICONS = {
+  refresh: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   register: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01M16 17.5h.01"/>',
   box: '<path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
@@ -1256,10 +1262,43 @@ const TABS = ['', 'caisse', 'produits'];
 let swipe = null;
 app.addEventListener('touchstart', e => {
   const t = e.touches[0];
-  swipe = e.touches.length === 1 && !t.target.closest('input, textarea, select, .amount') ? { x: t.clientX, y: t.clientY, at: Date.now(), el: t.target } : null;
+  swipe = e.touches.length === 1 && !t.target.closest('input, textarea, select, .amount') ? { x: t.clientX, y: t.clientY, at: Date.now(), el: t.target, top: atTop(t.target) } : null;
 }, { passive: true });
+
+// Tirer vers le bas depuis le haut de l'écran recharge l'app, comme dans Safari
+// (la page étant fixe, le geste natif n'existe plus).
+const ptr = document.body.appendChild(document.createElement('div'));
+ptr.className = 'ptr'; ptr.innerHTML = icon('refresh');
+const PULL = 70;
+function atTop(el) {
+  for (; el && el !== document.body; el = el.parentElement) if (el.scrollTop > 0) return false;
+  return true;
+}
+const pullOf = t => {
+  const dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+  return swipe.top && !dlg.open && dy > 0 && dy > 1.5 * Math.abs(dx) ? Math.min(dy / 2, 100) : 0;
+};
+app.addEventListener('touchmove', e => {
+  if (!swipe) return;
+  const pull = pullOf(e.touches[0]);
+  ptr.classList.add('pulling');
+  ptr.classList.toggle('ready', pull >= PULL);
+  ptr.style.transform = `translateY(${pull}px) rotate(${pull * 3}deg)`;
+  ptr.style.opacity = Math.min(pull / PULL, 1);
+}, { passive: true });
+
 app.addEventListener('touchend', e => {
-  if (!swipe || dlg.open || !session && CONFIG.url || session?.mustChange) return;
+  if (!swipe) return;
+  ptr.classList.remove('pulling');
+  if (pullOf(e.changedTouches[0]) >= PULL) {
+    ptr.classList.add('spin');
+    ptr.style.transform = `translateY(${PULL}px)`;
+    setTimeout(() => location.reload(), 300);
+    return;
+  }
+  ptr.classList.remove('ready');
+  ptr.style.transform = ''; ptr.style.opacity = '';
+  if (dlg.open || !session && CONFIG.url || session?.mustChange) return;
   const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
   if (Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - swipe.at > 700) return;
   for (let el = swipe.el; el && el !== app; el = el.parentElement) if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return;
@@ -1270,6 +1309,11 @@ app.addEventListener('touchend', e => {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
     app.animate([{ transform: `translateX(${dx < 0 ? 40 : -40}px)`, opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'ease-out' });
 }, { passive: true });
+app.addEventListener('touchcancel', () => {
+  swipe = null;
+  ptr.classList.remove('pulling', 'ready');
+  ptr.style.transform = ptr.style.opacity = '';
+});
 addEventListener('online', syncNow);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
 setInterval(syncNow, 30000);
