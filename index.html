@@ -45,6 +45,8 @@ b,.amt,.num{font-variant-numeric:tabular-nums}
 /* Coquille : rail de navigation à gauche, barre d'onglets en bas sur téléphone */
 /* Seul #app défile : la page elle-même ne bouge jamais, même pendant un balayage. */
 .app{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);height:100%;overflow:hidden}
+.app.no-rail{grid-template-columns:minmax(0,1fr)}
+.app.no-rail .rail{display:none}
 #app{overflow:hidden auto;overscroll-behavior:contain;container-type:size}
 .rail{display:flex;flex-direction:column;align-items:center;gap:6px;padding:calc(16px + env(safe-area-inset-top)) 0 calc(16px + env(safe-area-inset-bottom));background:var(--surface);border-right:1px solid var(--sep);z-index:10}
 .logo{width:46px;height:46px;border-radius:14px;background:var(--text);color:var(--bg);display:grid;place-items:center;font:700 24px/1 Georgia,serif;margin-bottom:18px}
@@ -345,6 +347,8 @@ details.more summary::-webkit-details-marker{display:none}
 <div class="app"><nav class="rail"></nav><main id="app"></main></div>
 <dialog id="dlg"></dialog>
 <div id="toast"></div>
+<script src="vendor/qrcode.js"></script>
+<script src="asso.js"></script>
 <script>
 // Synchronisation Supabase : renseigner l'URL du projet et la clé "anon" (voir README.md).
 // Laissés vides, l'application fonctionne en local uniquement, sur cet appareil.
@@ -358,7 +362,9 @@ const KEY = 'ardoise.v2', SKEY = 'ardoise.session';
 const LOGIN_DOMAIN = 'ardoise.local';
 const loginEmail = id => id.includes('@') ? id.trim() : `${id.trim().toLowerCase()}@${LOGIN_DOMAIN}`;
 const loginName = email => email?.endsWith('@' + LOGIN_DOMAIN) ? email.split('@')[0] : email ?? '';
-const KINDS = ['products', 'clients', 'entries', 'payments', 'services'];
+const CAISSE_KINDS = ['products', 'clients', 'entries', 'payments', 'services'];
+const ASSO_KINDS = ['asso_wallets', 'asso_moves', 'asso_products', 'asso_settings'];
+const KINDS = [...CAISSE_KINDS, ...ASSO_KINDS];
 const MODES = ['Espèces', 'CB', 'Chèque', 'Virement', 'Autre'];
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -437,11 +443,14 @@ const initials = n => n.trim().split(/[\s-]+/).filter(Boolean).map(w => w[0]).jo
 const avatar = (name, cls = '') => `<span class="av ${cls}" style="--h:${hueOf(name)}">${esc(initials(name))}</span>`;
 
 // ---------- Données ----------
-const emptyDb = () => ({ products: [], clients: [], entries: [], payments: [], services: [] });
+const emptyDb = () => Object.fromEntries(KINDS.map(k => [k, []]));
 const seedProducts = () => [['Bière', 300], ['Pression brune', 350], ['Pression blonde', 380]].map(([name, price], order) => ({ id: uid(), name, price, order }));
 
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) return s; } catch {}
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s) { for (const k of KINDS) s.db[k] ??= []; return s; } // rattrape les comptes locaux antérieurs au mode associatif
+  } catch {}
   const db = emptyDb();
   try {
     const v1 = JSON.parse(localStorage.getItem('ardoise.v1'));
@@ -552,6 +561,7 @@ async function auth(grant, body) {
   session = {
     access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at,
     email: j.user?.email, mustChange: !!j.user?.user_metadata?.must_change_password,
+    mode: j.user?.app_metadata?.ardoise_mode === 'asso' ? 'asso' : 'caisse',
   };
   localStorage.setItem(SKEY, JSON.stringify(session));
 }
@@ -645,7 +655,7 @@ async function syncNow() {
   try {
     await push();
     const changed = await pull();
-    if (!db.products.length && !db.clients.length && !store.seeded) { db.products = seedProducts(); store.seeded = true; }
+    if (session.mode !== 'asso' && !db.products.length && !db.clients.length && !store.seeded) { db.products = seedProducts(); store.seeded = true; }
     store.db = db;
     localStorage.setItem(KEY, JSON.stringify(store));
     sync.error = ''; ok = true;
@@ -771,22 +781,35 @@ function openCaisse(then) {
 const app = $('#app');
 const cid = () => location.hash.split('/')[2];
 
-$('.rail').innerHTML = `<div class="logo">A</div>
+const railCaisse = () => `<div class="logo">A</div>
   <a class="tab" href="#/" data-r="">${icon('users')}<span>Clients</span></a>
   <a class="tab" href="#/caisse" data-r="caisse">${icon('register')}<span>Caisse</span><i class="dot" id="caisseDot"></i></a>
   <a class="tab" href="#/produits" data-r="produits">${icon('box')}<span>Produits</span></a>
   <div class="spacer"></div>
   <button class="tab sync" id="syncBtn" data-act="sync">${icon('cloud')}<span></span><i class="st"></i></button>`;
+$('.rail').innerHTML = railCaisse();
+
+let railMode;
+function syncRail(mode) {
+  if (railMode === mode) return;
+  railMode = mode;
+  $('.rail').innerHTML = mode?.startsWith('asso') ? ASSO.rail() : railCaisse();
+}
 
 function render() {
   needRender = false;
   const keep = [...document.querySelectorAll('[data-keep]')].map(el => [el.dataset.keep, el.scrollTop]);
   const [, route = '', id] = location.hash.split('/');
-  $('#caisseDot').classList.toggle('open', !!openService());
+  if (route === 'w') { $('.app').classList.add('no-rail'); return ASSO.viewWallet(id, location.hash.split('/')[3]); } // carte d'un participant : publique, sans session
+  const isLogin = (CONFIG.url && !session) || session?.mustChange;
+  syncRail(session?.mode === 'asso' ? ASSO.railKey() : session?.mode);
+  $('#caisseDot')?.classList.toggle('open', !!openService());
   const tab = route === 'c' ? '' : route === 'ticket' ? 'caisse' : route;
   document.querySelectorAll('.rail a.tab').forEach(a => a.classList.toggle('on', a.dataset.r === tab));
+  $('.app').classList.toggle('no-rail', !!isLogin);
   if (CONFIG.url && !session) viewLogin();
   else if (session?.mustChange) viewNewPassword();
+  else if (session?.mode === 'asso') ASSO.render(route, id);
   else ({ c: () => viewPos(id), caisse: viewCaisse, ticket: () => viewReceipt(id), produits: viewProducts }[route] ?? (() => viewPos(null)))();
   for (const [k, top] of keep) { const el = $(`[data-keep="${k}"]`); if (el) el.scrollTop = top; }
 }
@@ -796,7 +819,7 @@ function viewLogin() {
     <label class="f">Identifiant<input name="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
     <label class="f">Mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
     <p class="err" id="loginErr"></p><button class="btn primary xl">Se connecter</button>
-    <p class="sub" style="margin:16px 0 0;font-size:13px">Mot de passe oublié ? Demande à la personne qui a installé l’app de le réinitialiser.</p></form></div>`;
+    <p class="sub" style="margin:16px 0 0;font-size:13px">Mot de passe oublié ? Demande à la personne qui a installé l’app de le réinitialiser.</p>${ASSO.savedCardLink()}</form></div>`;
 }
 
 function viewNewPassword() {
@@ -1202,11 +1225,13 @@ const actions = {
 
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]');
-  if (t && !t.disabled && !dlg.contains(t)) actions[t.dataset.act](t);
+  if (!t || t.disabled || dlg.contains(t)) return;
+  (actions[t.dataset.act] ?? ASSO.actions[t.dataset.act])?.(t);
 });
 
 app.addEventListener('input', e => {
   if (e.target.name === 'q') { ui.q = e.target.value; renderClientList(); }
+  if (e.target.name === 'assoQ') { ASSO.ui.q = e.target.value; ASSO.renderWalletList(); }
 });
 
 app.addEventListener('change', e => {
@@ -1258,7 +1283,8 @@ addEventListener('hashchange', () => {
 });
 // Balayage horizontal : passe à l'onglet voisin (Clients ↔ Caisse ↔ Produits).
 // Ignoré dans les champs, les fenêtres et les zones qui défilent elles-mêmes à l'horizontale.
-const TABS = ['', 'caisse', 'produits'];
+const CAISSE_TABS = ['', 'caisse', 'produits'];
+const currentTabs = () => session?.mode === 'asso' ? ASSO.TABS : CAISSE_TABS;
 let swipe = null;
 app.addEventListener('touchstart', e => {
   const t = e.touches[0];
@@ -1303,7 +1329,8 @@ app.addEventListener('touchend', e => {
   if (Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - swipe.at > 700) return;
   for (let el = swipe.el; el && el !== app; el = el.parentElement) if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return;
   const [, route = ''] = location.hash.split('/');
-  const next = TABS[TABS.indexOf(route === 'c' ? '' : route === 'ticket' ? 'caisse' : route) + (dx < 0 ? 1 : -1)];
+  const tabs = currentTabs();
+  const next = tabs[tabs.indexOf(route === 'c' ? '' : route === 'ticket' ? 'caisse' : route) + (dx < 0 ? 1 : -1)];
   if (next === undefined) return;
   location.hash = '#/' + next;
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches)

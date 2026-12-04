@@ -3,7 +3,8 @@
 
 create table if not exists public.ardoise_records (
   id text primary key,
-  kind text not null check (kind in ('products', 'clients', 'entries', 'payments', 'services')),
+  kind text not null check (kind in ('products', 'clients', 'entries', 'payments', 'services',
+    'asso_wallets', 'asso_moves', 'asso_products', 'asso_settings')),
   data jsonb,
   deleted boolean not null default false,
   updated_at timestamptz not null default now(),
