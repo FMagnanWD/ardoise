@@ -15,8 +15,11 @@ function assoDevice() {
 }
 function setAssoDevice(cfg) { localStorage.setItem(ASSO_DEVICE_KEY, JSON.stringify(cfg)); }
 
+// Un seul enregistrement de réglages par compte. Son id est tiré au hasard à la première sauvegarde :
+// les ids de ardoise_records sont uniques pour TOUS les comptes, un id fixe entrerait en conflit avec
+// celui d'une autre association. (Les comptes déjà créés gardent leur id « settings ».)
 function assoSettings() {
-  return { id: 'settings', offlineCap: null, refundAllowed: true, stands: [], ...db.asso_settings[0] };
+  return { offlineCap: null, refundAllowed: true, stands: [], ...db.asso_settings[0], id: db.asso_settings[0]?.id ?? uid() };
 }
 function saveAssoSettings(patch) {
   db.asso_settings = [{ ...assoSettings(), ...patch }];
@@ -24,6 +27,39 @@ function saveAssoSettings(patch) {
 }
 
 const assoProducts = () => [...db.asso_products].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+// ---------- Événements (Noël, loto, fête…) ----------
+// Un événement = un nom, ses soirées de début et de fin (incluses), et sa propre carte : les produits
+// portant son eventId. Les produits sans eventId forment la carte permanente. Gardés dans asso_settings
+// comme les stands : aucun changement de schéma. Les cartes des participants servent à tous les événements.
+// Les chiffres d'un événement se lisent par ses dates, pas par une étiquette posée sur chaque vente :
+// corriger les dates d'un événement corrige aussi ses chiffres.
+const assoEvents = () => [...(assoSettings().events ?? [])].sort((a, b) => b.start.localeCompare(a.start) || b.end.localeCompare(a.end));
+const eventOfDay = day => assoEvents().find(e => e.start <= day && day <= e.end) ?? null; // chevauchement : le plus récent
+const currentEvent = () => eventOfDay(soiree(Date.now()));
+const menuOf = eventId => assoProducts().filter(p => (p.eventId ?? null) === eventId);
+// Ce que les stands vendent : la carte de l'événement en cours, ou la carte permanente s'il n'en a pas.
+function sellingMenu() {
+  const ev = currentEvent(), own = ev ? menuOf(ev.id) : [];
+  return own.length ? own : menuOf(null);
+}
+function copyMenu(fromEventId, toEventId) {
+  for (const p of menuOf(fromEventId)) db.asso_products.push({ ...p, id: uid(), eventId: toEventId ?? undefined });
+  save();
+}
+function saveEvent(ev) {
+  const events = (assoSettings().events ?? []).filter(e => e.id !== ev.id);
+  saveAssoSettings({ events: [...events, ev] });
+}
+function removeEvent(id) {
+  db.asso_products = db.asso_products.filter(p => p.eventId !== id);
+  saveAssoSettings({ events: (assoSettings().events ?? []).filter(e => e.id !== id) });
+}
+const evDate = (d, opts = {}) => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...opts });
+const eventDates = e => e.start === e.end ? evDate(e.start, { weekday: 'short' })
+  : e.start.slice(0, 7) === e.end.slice(0, 7) ? `${+e.start.slice(8)}–${evDate(e.end)}` : `${evDate(e.start)} – ${evDate(e.end)}`;
+const eventStatus = e => { const t = soiree(Date.now()); return e.end < t ? 'past' : e.start > t ? 'soon' : 'now'; };
+const eventBadge = e => ({ now: '<span class="badge green">En cours</span>', soon: '<span class="badge orange">À venir</span>', past: '' })[eventStatus(e)];
 
 // ---------- Cœur pur : mouvements, solde, autorisation ----------
 // Un mouvement est de type 'topup' (recharge), 'spend' (achat), 'refund' (remboursement)
@@ -147,6 +183,27 @@ function issueWalletWithTopup(name, amount, method, standName) {
   return w;
 }
 
+// ---------- Identité de l'association : nom et logo ----------
+// Gardés dans asso_settings comme les stands, et servis à la page publique du participant par asso_card.
+// Le logo est réduit à 160 px avant d'être enregistré : il reste léger à synchroniser.
+const assoBrand = () => assoSettings().brand ?? {};
+const brandMark = brand => (brand?.logo ? `<img class="logo brand-logo" src="${esc(brand.logo)}" alt="${esc(brand.name || 'Logo')}">` : '<div class="logo">A</div>');
+
+// Avec un logo, le QR passe en correction « H » (30 % du code reconstituable) et le logo, posé au
+// centre sur fond blanc, n'en couvre qu'environ 6 % : le QR reste lisible par tous les lecteurs.
+const qrBlock = (text, logo, id) => `<div class="qr${logo ? ' has-logo' : ''}"${id ? ` id="${id}"` : ''}>${qrSvg(text, logo ? 'H' : 'M')}${logo ? `<img src="${esc(logo)}" alt="">` : ''}</div>`;
+
+async function resizeLogo(file, size = 160) {
+  const url = URL.createObjectURL(file), img = new Image();
+  try { img.src = url; await img.decode(); } finally { URL.revokeObjectURL(url); }
+  const k = Math.min(1, size / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const webp = c.toDataURL('image/webp', 0.9); // Safari ancien : pas de WebP, PNG à la place
+  return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/png');
+}
+
 // ---------- QR : jeton secret de la carte ----------
 // Le QR porte un jeton aléatoire de 128 bits, pas le code à 4 chiffres : on ne peut pas
 // fabriquer le QR d'une carte en devinant son numéro. Le code reste un secours à taper.
@@ -174,8 +231,8 @@ function findWallet(text) {
   return token ? db.asso_wallets.find(w => w.token === token) ?? null : null;
 }
 
-const qrSvg = text => {
-  const q = qrcode(0, 'M');
+const qrSvg = (text, level = 'M') => {
+  const q = qrcode(0, level);
   q.addData(text); q.make();
   return q.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
 };
@@ -314,7 +371,7 @@ const standChoices = (current) => assoStands().map(s => `<button type="button" c
 // Premier lancement sur cet appareil : juste après la connexion, donc sans redemander le mot de passe.
 function viewSetup() {
   const stands = assoStands();
-  app.innerHTML = `<div class="login"><form><div class="logo">A</div><h1>Ce poste</h1>
+  app.innerHTML = `<div class="login"><form>${brandMark(assoBrand())}<h1>Ce poste</h1>
     <p class="sub">Choisis ce que fait cet appareil pendant l’événement. Ce choix reste sur cet appareil.</p>
     <div class="postes">
       <button type="button" class="poste" data-act="assoPickAccueil"><b>Accueil</b><span>Crée et recharge les cartes, gère les stands, les produits et le bilan</span></button>
@@ -386,10 +443,11 @@ const accueilButtons = () => `<div class="asso-cta">
 function viewStand() {
   const d = assoDevice();
   const counts = Object.fromEntries(ASSO.cart.map(l => [l.productId, l.qty]));
-  app.innerHTML = `<div class="page asso-stand"><div class="page-head"><h1>${esc(posteName())}</h1>
+  const ev = currentEvent();
+  app.innerHTML = `<div class="page asso-stand"><div class="page-head"><div><h1>${esc(posteName())}</h1>${ev ? `<p class="sub asso-ev">${esc(ev.name)}</p>` : ''}</div>
       <button class="btn sm" data-act="assoDevice">${icon('register')}Changer de poste</button></div>
     ${d.role === 'accueil' ? accueilButtons() : ''}
-    <div class="tiles">${assoProducts().map(p => `<button class="tile" data-act="assoAdd" data-id="${p.id}" style="--h:${hueFor(p)}"><span class="emo">${emojiFor(p)}</span><span class="nm">${esc(p.name)}</span><span class="pr">${eur(p.price)}</span>${counts[p.id] ? `<b class="cnt">${counts[p.id]}</b>` : ''}</button>`).join('')
+    <div class="tiles">${sellingMenu().map(p => `<button class="tile" data-act="assoAdd" data-id="${p.id}" style="--h:${hueFor(p)}"><span class="emo">${emojiFor(p)}</span><span class="nm">${esc(p.name)}</span><span class="pr">${eur(p.price)}</span>${counts[p.id] ? `<b class="cnt">${counts[p.id]}</b>` : ''}</button>`).join('')
       || `<p class="hint">Aucun produit. ${d.role === 'accueil' ? 'Ajoute-en dans l’onglet Produits.' : 'Demande à l’Accueil d’en ajouter.'}</p>`}</div>
     ${ASSO.cart.length ? `<div class="t-foot asso-cart">
         <div class="chips">${ASSO.cart.map(l => `<button type="button" class="chip-btn" data-act="assoCartDec" data-id="${l.productId}" aria-label="Retirer un ${esc(l.label)}">${icon('minus')}${l.qty > 1 ? l.qty + '× ' : ''}${esc(l.label)}</button>`).join('')}</div>
@@ -424,17 +482,32 @@ function viewCards() {
   renderWalletList();
 }
 
+// Carte affichée dans l'onglet Produits : choisie par l'Accueil, sinon celle de l'événement en cours.
+const shownMenu = () => (ASSO.ui.menu !== undefined && (ASSO.ui.menu === null || assoEvents().some(e => e.id === ASSO.ui.menu)) ? ASSO.ui.menu : currentEvent()?.id ?? null);
+
 function viewAssoProducts() {
+  const events = assoEvents(), menu = shownMenu(), ev = events.find(e => e.id === menu);
+  const list = menuOf(menu);
+  // Carte vide d'un événement : proposer de recopier une carte existante plutôt que tout ressaisir.
+  const sources = [null, ...events.map(e => e.id)].filter(id => id !== menu && menuOf(id).length).slice(0, 3);
+  const menuName = id => id ? esc(events.find(e => e.id === id).name) : 'Carte permanente';
   app.innerHTML = `<div class="page"><div class="page-head"><h1>Produits</h1><button class="btn primary" data-act="assoEditProd">${icon('plus')}Nouveau</button></div>
-    <div class="group">${assoProducts().map((p, i) => `<div class="prow"><button class="main" data-act="assoEditProd" data-id="${p.id}"><span class="emo-sq" style="--h:${hueFor(p)}">${emojiFor(p)}</span>
+    <div class="section-head"><h2>Événements</h2><button class="btn sm" data-act="assoEditEvent">${icon('plus')}Nouvel événement</button></div>
+    <div class="group">${events.map(e => `<button class="setrow" data-act="assoEditEvent" data-id="${e.id}">${icon('clock')}<span class="grow"><span class="asso-evname">${esc(e.name)}${eventBadge(e)}</span><span class="sub">${eventDates(e)} · ${menuOf(e.id).length ? `${menuOf(e.id).length} produit${menuOf(e.id).length > 1 ? 's' : ''}` : 'carte permanente'}</span></span>${icon('chev')}</button>`).join('')
+      || '<p class="hint" style="padding:8px 16px">Aucun événement. Crée un événement (Noël, loto, fête…) pour lui donner sa propre carte et suivre ses chiffres à part.</p>'}</div>
+    <div class="section-head"><h2>Carte</h2></div>
+    ${events.length ? `<div class="segtabs asso-menus" role="tablist">${[null, ...events.map(e => e.id)].map(id => `<button type="button" role="tab" class="${id === menu ? 'on' : ''}" aria-selected="${id === menu}" data-act="assoMenu" data-id="${id ?? ''}">${id ? esc(events.find(e => e.id === id).name) : 'Permanente'}</button>`).join('')}</div>` : ''}
+    <p class="hint">${ev ? `Vendue pendant ${esc(ev.name)} (${eventDates(ev)}).${list.length ? '' : ' Tant qu’elle est vide, les stands vendent la carte permanente.'}` : events.length ? 'Vendue en dehors des événements, et pendant un événement qui n’a pas sa propre carte.' : 'L’ordre ici est celui des tuiles du poste de vente.'}</p>
+    ${!list.length && ev && sources.length ? `<div class="asso-cta">${sources.map(id => `<button class="btn" data-act="assoCopyMenu" data-from="${id ?? ''}">Recopier : ${menuName(id)}</button>`).join('')}</div>` : ''}
+    <div class="group">${list.map((p, i) => `<div class="prow"><button class="main" data-act="assoEditProd" data-id="${p.id}"><span class="emo-sq" style="--h:${hueFor(p)}">${emojiFor(p)}</span>
       <span class="grow"><span class="nm">${esc(p.name)}</span><span class="sub">${eur(p.price)}</span></span>${icon('chev')}</button>
-      <button class="iconbtn" data-act="assoUp" data-id="${p.id}" ${i ? '' : 'disabled'} aria-label="Monter">${icon('up')}</button></div>`).join('') || '<p class="hint" style="padding:8px 16px">Aucun produit.</p>'}</div>
-    <p class="hint">L’ordre ici est celui des tuiles du poste de vente.</p>
+      <button class="iconbtn" data-act="assoUp" data-id="${p.id}" ${i ? '' : 'disabled'} aria-label="Monter">${icon('up')}</button></div>`).join('') || '<p class="hint" style="padding:8px 16px">Aucun produit sur cette carte.</p>'}</div>
     <div class="section-head"><h2>Stands</h2><button class="btn sm" data-act="assoEditStand">${icon('plus')}Ajouter</button></div>
     <div class="group">${assoStands().map(st => `<button class="setrow" data-act="assoEditStand" data-id="${st.id}">${icon('register')}<span class="grow">${esc(st.name)}</span>${icon('chev')}</button>`).join('')
       || '<p class="hint" style="padding:8px 16px">Aucun stand. Ajoute les stands de l’événement (Buvette, Crêpes…) : chaque appareil choisira le sien.</p>'}</div>
     <div class="section-head"><h2>Réglages</h2></div>
     <div class="group">
+      <button class="setrow" data-act="assoBrand">${assoBrand().logo ? `<img class="brand-sq" src="${esc(assoBrand().logo)}" alt="">` : icon('users')}<span class="grow">Association<span class="sub">${esc(assoBrand().name || 'Nom et logo')} · visibles sur les QR et la page des participants</span></span>${icon('chev')}</button>
       <button class="setrow" data-act="assoSettings">${icon('coin')}<span class="grow">Plafond hors ligne et remboursement<span class="sub">${assoSettings().offlineCap != null ? 'Plafond ' + eur(assoSettings().offlineCap) : 'Sans plafond'} · remboursement ${assoSettings().refundAllowed ? 'autorisé' : 'désactivé'}</span></span>${icon('chev')}</button>
       <button class="setrow" data-act="assoDevice">${icon('register')}<span class="grow">Ce poste<span class="sub">${esc(posteName())} · Accueil</span></span>${icon('chev')}</button>
     </div>
@@ -442,17 +515,50 @@ function viewAssoProducts() {
 }
 
 function localDay(ms) { const d = new Date(ms); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
-const shiftDay = (d, n) => { const t = new Date(d + 'T12:00'); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
 // Une soirée va de 6 h à 6 h : une buvette de 20 h à 2 h reste sur une seule date.
 const soiree = ms => localDay(ms - 6 * 3600e3);
 
 const spendTotal = m => sum(m.lines, l => l.price * l.qty);
 
+// Soirées qui ont eu lieu (au moins un mouvement non annulé) : date → ventes et nombre de ventes.
+function soireeIndex() {
+  const voided = new Set(db.asso_moves.filter(m => m.type === 'void').map(m => m.target));
+  const idx = new Map();
+  for (const m of db.asso_moves) {
+    if (m.type === 'void' || voided.has(m.id)) continue;
+    const d = soiree(m.at), e = idx.get(d) ?? { sales: 0, count: 0 };
+    if (m.type === 'spend') { e.sales += spendTotal(m); e.count++; }
+    idx.set(d, e);
+  }
+  return idx;
+}
+
+// Soirée précédente ou suivante qui a eu lieu, ou null. La soirée en cours reste toujours atteignable.
+function stepSoiree(day, dir) {
+  const days = [...new Set([...soireeIndex().keys(), soiree(Date.now())])].sort();
+  return (dir < 0 ? days.filter(d => d < day).at(-1) : days.find(d => d > day)) ?? null;
+}
+
+// Soirée affichée par défaut : celle en cours si elle a commencé, sinon la dernière qui a eu lieu.
+const shownDay = () => {
+  const today = soiree(Date.now());
+  return ASSO.ui.day ?? [...soireeIndex().keys()].sort().findLast(d => d <= today) ?? today;
+};
+
+const dayNav = day => `<div class="monthnav">
+  <button class="iconbtn" data-act="assoDay" data-d="-1" aria-label="Soirée précédente"${stepSoiree(day, -1) ? '' : ' disabled'}>${icon('back')}</button>
+  <span>Soirée du ${dayLabel(day).toLowerCase()}</span>
+  <button class="iconbtn" data-act="assoDay" data-d="1" aria-label="Soirée suivante"${stepSoiree(day, 1) ? '' : ' disabled'}>${icon('chev')}</button></div>`;
+
+// day : une soirée ('2026-12-05') ou un filtre de soirées (les dates d'un événement).
+const inScope = day => (typeof day === 'function' ? day : d => d === day);
+
 // Chiffres d'une soirée, tous dérivés du journal. Les mouvements annulés ne comptent pas, et les
 // transferts de cartes perdues ne sont ni des recettes ni des remboursements : ils sont à part.
 function bilan(day) {
+  const has = inScope(day);
   const voided = new Set(db.asso_moves.filter(m => m.type === 'void').map(m => m.target));
-  const moves = db.asso_moves.filter(m => m.type !== 'void' && !voided.has(m.id) && soiree(m.at) === day);
+  const moves = db.asso_moves.filter(m => m.type !== 'void' && !voided.has(m.id) && has(soiree(m.at)));
   const topups = moves.filter(m => m.type === 'topup' && m.method !== TRANSFER);
   const refunds = moves.filter(m => m.type === 'refund' && m.method !== TRANSFER);
   const spends = moves.filter(m => m.type === 'spend');
@@ -463,11 +569,14 @@ function bilan(day) {
     topped: sum(topups, m => m.amount),
     refunded: sum(refunds, m => m.amount),
     spent: sum(spends, spendTotal),
-    byMethod: [...new Set(money.map(m => m.method))].map(method => ({ method, net: net(money.filter(m => m.method === method)) })),
+    byMethod: [...new Set(money.map(m => m.method))].map(method => {
+      const list = money.filter(m => m.method === method);
+      return { method, in: sum(list.filter(m => m.type === 'topup'), m => m.amount), out: sum(list.filter(m => m.type === 'refund'), m => m.amount), net: net(list) };
+    }),
     cashByPoste: [...new Set(cash.map(m => m.standId))].map(poste => ({ poste, net: net(cash.filter(m => m.standId === poste)) })),
     salesByPoste: [...new Set(spends.map(m => m.standId))].map(poste => ({ poste, total: sum(spends.filter(m => m.standId === poste), spendTotal) })),
     transferred: sum(moves.filter(m => m.type === 'topup' && m.method === TRANSFER), m => m.amount),
-    voidedCount: db.asso_moves.filter(m => m.type === 'void' && soiree(m.at) === day).length,
+    voidedCount: db.asso_moves.filter(m => m.type === 'void' && has(soiree(m.at))).length,
     offlineCount: spends.filter(m => m.offline).length,
   };
 }
@@ -475,13 +584,12 @@ function bilan(day) {
 const bilanRows = rows => `<div class="group">${rows.map(([label, value, cls = '']) => `<div class="prow"><span class="grow nm">${label}</span><b class="${cls}">${value}</b></div>`).join('')}</div>`;
 
 function viewBilan() {
-  const day = ASSO.ui.day ?? soiree(Date.now());
+  const day = shownDay();
   const b = bilan(day);
   const held = sum(liveWallets(), w => Math.max(0, walletBalance(w.id)));
   const negatives = db.asso_wallets.map(w => ({ w, balance: walletBalance(w.id) })).filter(x => x.balance < 0).sort((a, c) => a.balance - c.balance);
   const signed = c => (c < 0 ? '−' : '') + eur(Math.abs(c));
-  app.innerHTML = `<div class="page"><div class="page-head"><h1>Bilan</h1>
-    <div class="monthnav"><button class="iconbtn" data-act="assoDay" data-d="-1" aria-label="Soirée précédente">${icon('back')}</button><span>Soirée du ${dayLabel(day).toLowerCase()}</span><button class="iconbtn" data-act="assoDay" data-d="1" aria-label="Soirée suivante">${icon('chev')}</button></div></div>
+  app.innerHTML = `<div class="page"><div class="page-head"><h1>Bilan</h1>${dayNav(day)}</div>
     <div class="kpis"><div class="kpi"><span>Rechargé</span><b>${eur(b.topped)}</b></div>
       <div class="kpi"><span>Dépensé aux stands</span><b>${eur(b.spent)}</b></div>
       <div class="kpi"><span>Remboursé</span><b>${eur(b.refunded)}</b></div></div>
@@ -498,6 +606,177 @@ function viewBilan() {
     ${bilanRows([['Détenu par les participants', eur(held)]])}
     <div class="section-head"><h2>Cartes à régulariser</h2></div>
     <div class="group">${negatives.map(({ w, balance }) => `<button class="crow" data-act="assoOpenWallet" data-id="${w.id}">${avatar(w.name || w.code)}<span class="grow"><span class="nm">${esc(w.name || 'Carte ' + w.code)}</span><span class="sub">${w.code}${w.blocked ? ' · bloquée' : ''}</span></span><span class="amt due">−${eur(-balance)}</span></button>`).join('') || '<p class="hint" style="padding:8px 16px">Aucune carte sous zéro.</p>'}</div>
+  </div>`;
+}
+
+// ---------- Synthèse (POC) : ventes par stand, top produits, activité, encaissements ----------
+
+// Heure locale d'un mouvement, comptée depuis le début de la soirée (6 h) : 20 h → 14, 1 h → 19.
+const soireeHour = ms => (new Date(ms).getHours() + 18) % 24;
+const hourLabel = h => `${(h + 6) % 24} h`;
+
+function synthese(day) {
+  const has = inScope(day);
+  const voided = new Set(db.asso_moves.filter(m => m.type === 'void').map(m => m.target));
+  const spends = db.asso_moves.filter(m => m.type === 'spend' && !voided.has(m.id) && has(soiree(m.at)));
+  const total = sum(spends, spendTotal);
+  const group = (items, key) => {
+    const map = new Map();
+    for (const it of items) { const k = key(it); map.set(k, [...(map.get(k) ?? []), it]); }
+    return map;
+  };
+  const byStand = [...group(spends, m => m.standId || 'Poste inconnu')]
+    .map(([name, ms]) => ({ name, total: sum(ms, spendTotal), count: ms.length }))
+    .sort((a, b) => b.total - a.total);
+  const lines = spends.flatMap(m => m.lines);
+  const products = [...group(lines, l => l.productId ?? l.label)]
+    .map(([, ls]) => ({ name: ls.at(-1).label, qty: sum(ls, l => l.qty), total: sum(ls, l => l.price * l.qty) }))
+    .sort((a, b) => b.total - a.total || b.qty - a.qty);
+  const hours = Array.from({ length: 24 }, (_, h) => ({ h, total: 0, count: 0 }));
+  for (const m of spends) { const b = hours[soireeHour(m.at)]; b.total += spendTotal(m); b.count++; }
+  const active = hours.filter(b => b.count);
+  const span = active.length ? hours.slice(active[0].h, active.at(-1).h + 1) : [];
+  const byDay = [...group(spends, m => soiree(m.at))].sort(([a], [b]) => a.localeCompare(b))
+    .map(([d, ms]) => ({ day: d, name: dayLabel(d), total: sum(ms, spendTotal), count: ms.length }));
+  return { total, count: spends.length, basket: spends.length ? Math.round(total / spends.length) : 0, byStand, products, hours: span, byDay, money: bilan(day) };
+}
+
+// Barres horizontales classées : étiquette et valeur en texte, la barre ne porte que la longueur.
+const rankBars = (rows, max, value, sub) => `<div class="syn-rank">${rows.map(r => `
+  <div class="syn-row"><div class="syn-row-head"><span class="nm">${esc(r.name)}</span><b>${value(r)}</b></div>
+    <div class="syn-track"><i style="width:${max ? Math.max(2, Math.round(r.total / max * 100)) : 0}%"></i></div>
+    <span class="sub">${sub(r)}</span></div>`).join('')}</div>`;
+
+const compactEur = c => (c >= 100000 ? (c / 100000).toFixed(1).replace('.', ',') + ' k€' : Math.round(c / 100) + ' €');
+
+// Calendrier du mois : une soirée qui a eu lieu est teintée, d'autant plus foncée que les ventes sont hautes
+// (une seule teinte, trois paliers relatifs au meilleur soir du mois). Le montant est aussi écrit en clair.
+function calendar(day, idx) {
+  const today = soiree(Date.now()), ym = ASSO.ui.month ?? day.slice(0, 7);
+  const [y, mo] = ym.split('-').map(Number);
+  const lead = (new Date(y, mo - 1, 1).getDay() + 6) % 7, len = new Date(y, mo, 0).getDate();
+  const days = Array.from({ length: len }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`);
+  const held = days.filter(d => idx.has(d)), max = Math.max(0, ...held.map(d => idx.get(d).sales));
+  const level = e => (max && e.sales ? Math.ceil(e.sales / max * 3) : 1);
+  const first = [...idx.keys(), today].sort()[0].slice(0, 7);
+  const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+  const monthEvents = assoEvents().filter(e => e.start <= days.at(-1) && e.end >= days[0]).reverse();
+  const cell = (d, i) => {
+    const e = idx.get(d);
+    const what = !e ? 'aucune activité' : e.count ? `${eur(e.sales)} de ventes, ${plural(e.count, 'vente')}` : 'recharges seulement';
+    const ev = eventOfDay(d);
+    return `<button class="syn-day${e ? ' lv' + level(e) : ''}${ev ? ' in-ev' : ''}${d === day ? ' is-sel' : ''}${d === today ? ' is-today' : ''}"${i ? '' : ` style="grid-column-start:${lead + 1}"`}
+      data-act="assoPickDay" data-day="${d}" aria-pressed="${d === day}" aria-label="${dayLabel(d)}${ev ? ' · ' + esc(ev.name) : ''} : ${what}"${d > today ? ' disabled' : ''}>
+      <b>${+d.slice(8)}</b>${e?.count ? `<small>${compactEur(e.sales)}</small>` : ''}</button>`;
+  };
+  return `<section class="syn-card syn-cal">
+    <div class="syn-cal-head">
+      <button class="iconbtn" data-act="assoMonth" data-d="-1" aria-label="Mois précédent"${ym > first ? '' : ' disabled'}>${icon('back')}</button>
+      <h2>${cap(new Date(y, mo - 1, 15).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }))}</h2>
+      <button class="iconbtn" data-act="assoMonth" data-d="1" aria-label="Mois suivant"${ym < today.slice(0, 7) ? '' : ' disabled'}>${icon('chev')}</button>
+    </div>
+    <div class="syn-week" aria-hidden="true">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(l => `<span>${l}</span>`).join('')}</div>
+    <div class="syn-month">${days.map(cell).join('')}</div>
+    <div class="syn-cal-foot"><span>${held.length ? `${plural(held.length, 'soirée')} · ${eur(sum(held, d => idx.get(d).sales))} de ventes` : 'Aucune soirée ce mois-ci'}</span>
+      <span class="syn-legend" aria-hidden="true">Moins<i class="lv1"></i><i class="lv2"></i><i class="lv3"></i>Plus</span></div>
+    ${monthEvents.length ? `<p class="syn-cal-evs"><i aria-hidden="true"></i>${monthEvents.map(e => `<button type="button" data-act="assoShowEvent" data-id="${e.id}">${esc(e.name)}</button> <span>${eventDates(e)}</span>`).join(' · ')}</p>` : ''}
+  </section>`;
+}
+
+const synKpis = s => `<div class="kpis syn-kpis">
+  <div class="kpi"><span>Ventes aux stands</span><b>${eur(s.total)}</b></div>
+  <div class="kpi"><span>Encaissé net</span><b>${signedEur(s.money.topped - s.money.refunded)}</b></div>
+  <div class="kpi"><span>Nombre de ventes</span><b>${s.count}</b></div>
+  <div class="kpi"><span>Panier moyen</span><b>${eur(s.basket)}</b></div>
+</div>`;
+
+// Détail commun à une soirée et à un événement. Un événement de plusieurs jours a en plus ses ventes par jour.
+function synDetails(s, multiDay) {
+  const m = s.money;
+  const peak = s.hours.reduce((a, b) => (b.total > (a?.total ?? -1) ? b : a), null);
+  const maxH = peak?.total ?? 0;
+  const top = s.products.slice(0, 8), rest = s.products.slice(8);
+  const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+  return `<div class="syn-grid">
+    <section class="syn-card"><h2>Ventes par stand</h2>
+      ${s.byStand.length ? rankBars(s.byStand, s.byStand[0].total, r => eur(r.total), r => `${plural(r.count, 'vente')} · ${s.total ? Math.round(r.total / s.total * 100) : 0} %`) : '<p class="hint">Aucune vente.</p>'}
+    </section>
+
+    <section class="syn-card"><h2>Top produits</h2>
+      ${top.length ? rankBars(top, top[0].total, r => eur(r.total), r => `${r.qty} vendu${r.qty > 1 ? 's' : ''}`) : '<p class="hint">Aucune vente.</p>'}
+      ${rest.length ? `<p class="hint">+ ${plural(rest.length, 'autre')} produit${rest.length > 1 ? 's' : ''} · ${eur(sum(rest, r => r.total))}</p>` : ''}
+    </section>
+
+    ${multiDay && s.byDay.length > 1 ? `<section class="syn-card syn-wide"><h2>Ventes par jour</h2>
+      ${rankBars(s.byDay, Math.max(...s.byDay.map(d => d.total)), r => eur(r.total), r => plural(r.count, 'vente'))}
+    </section>` : ''}
+
+    <section class="syn-card syn-wide"><h2>${multiDay ? 'Activité par heure, toutes soirées confondues' : 'Activité dans la soirée'}</h2>
+      ${s.hours.length ? `<p class="sub syn-peak">Pic à <b>${hourLabel(peak.h)}</b> : ${eur(peak.total)} en ${plural(peak.count, 'vente')}</p>
+      <div class="syn-cols" role="img" aria-label="Ventes par heure : ${s.hours.map(b => `${hourLabel(b.h)} ${eur(b.total)}`).join(', ')}">
+        ${s.hours.map(b => `<div class="syn-col ${b === peak ? 'is-peak' : ''}" tabindex="0" data-tip="${hourLabel(b.h)} · ${eur(b.total)} · ${plural(b.count, 'vente')}">
+          <i style="height:${maxH ? Math.max(b.total ? 3 : 0, Math.round(b.total / maxH * 100)) : 0}%"></i><span>${hourLabel(b.h).replace(' h', 'h')}</span></div>`).join('')}
+      </div>` : '<p class="hint">Aucune vente.</p>'}
+    </section>
+
+    <section class="syn-card syn-wide"><h2>Encaissements</h2>
+      <table class="syn-table">
+        <thead><tr><th>Moyen de paiement</th><th>Rechargé</th><th>Remboursé</th><th>Net</th></tr></thead>
+        <tbody>${m.byMethod.map(r => `<tr><td>${esc(r.method)}</td><td>${eur(r.in)}</td><td>${r.out ? '−' + eur(r.out) : '—'}</td><td><b>${signedEur(r.net)}</b></td></tr>`).join('')
+          || '<tr><td colspan="4" class="muted">Aucune recharge.</td></tr>'}</tbody>
+        <tfoot><tr><td>Total</td><td>${eur(m.topped)}</td><td>${m.refunded ? '−' + eur(m.refunded) : '—'}</td><td><b>${signedEur(m.topped - m.refunded)}</b></td></tr></tfoot>
+      </table>
+      ${m.cashByPoste.length ? `<p class="sub syn-cash">Espèces à compter : ${m.cashByPoste.map(r => `<b>${esc(r.poste || 'Poste inconnu')}</b> ${signedEur(r.net)}`).join(' · ')}</p>` : ''}
+      ${m.transferred ? `<p class="hint">${eur(m.transferred)} transférés entre cartes (cartes perdues), hors recettes.</p>` : ''}
+    </section>
+  </div>`;
+}
+
+const synScope = scope => `<div class="segtabs syn-scope" role="tablist">
+  <button type="button" role="tab" class="${scope === 'soiree' ? 'on' : ''}" aria-selected="${scope === 'soiree'}" data-act="assoScope" data-scope="soiree">Par soirée</button>
+  <button type="button" role="tab" class="${scope === 'event' ? 'on' : ''}" aria-selected="${scope === 'event'}" data-act="assoScope" data-scope="event">Par événement</button></div>`;
+
+const emptyCard = (title, text, extra = '') => `<div class="empty-card syn-empty"><div class="empty-ic">${icon('receipt')}</div><h2>${title}</h2><p>${text}</p>${extra}</div>`;
+
+function viewSynthese() {
+  if (ASSO.ui.scope === 'event') return viewEventSynthese();
+  const day = shownDay();
+  const idx = soireeIndex(), prev = [...idx.keys()].sort().findLast(d => d < day);
+  const s = synthese(day), m = s.money, ev = eventOfDay(day);
+  const empty = !s.count && !m.topped;
+  app.innerHTML = `<div class="page syn"><div class="page-head"><h1>Synthèse</h1>${dayNav(day)}</div>
+    ${synScope('soiree')}
+    ${ev ? `<button class="chip-btn syn-evlink" data-act="assoShowEvent" data-id="${ev.id}">${esc(ev.name)} · voir tout l’événement ${icon('chev')}</button>` : ''}
+    <div class="syn-top">${calendar(day, idx)}
+    ${empty ? emptyCard('Rien pour cette soirée', idx.size ? 'Les soirées qui ont eu lieu sont teintées dans le calendrier : touche-en une pour voir ses chiffres.' : 'Les ventes et recharges apparaîtront ici au fil de la soirée.',
+      prev ? `<button class="btn" data-act="assoPickDay" data-day="${prev}">${icon('back')}Soirée du ${evDate(prev, { weekday: 'short' })}</button>` : '') : synKpis(s)}
+    </div>
+    ${empty ? '' : synDetails(s, false)}
+  </div>`;
+}
+
+// Par événement : la liste des événements sert aussi de comparaison (ventes de chacun, même échelle).
+function viewEventSynthese() {
+  const today = soiree(Date.now());
+  const events = assoEvents();
+  const sel = events.find(e => e.id === ASSO.ui.event) ?? events.find(e => e.start <= today) ?? events[0];
+  const rows = events.map(e => ({ e, s: synthese(d => e.start <= d && d <= e.end) }));
+  const max = Math.max(0, ...rows.map(r => r.s.total));
+  const s = rows.find(r => r.e === sel)?.s;
+  app.innerHTML = `<div class="page syn"><div class="page-head"><h1>Synthèse</h1>${sel ? `<span class="syn-evhead">${esc(sel.name)} · ${eventDates(sel)}</span>` : ''}</div>
+    ${synScope('event')}
+    ${!events.length ? emptyCard('Aucun événement', 'Crée un événement (Noël, loto, fête…) dans l’onglet Produits : ses chiffres se retrouvent ici, comparés aux autres.',
+      `<a class="btn" href="#/produits">${icon('box')}Aller aux Produits</a>`) : `
+    <div class="syn-top">
+      <section class="syn-card syn-events"><h2>Événements</h2>
+        <div class="syn-evlist">${rows.map(({ e, s: r }) => `<button class="syn-ev${e === sel ? ' is-sel' : ''}" data-act="assoShowEvent" data-id="${e.id}" aria-pressed="${e === sel}">
+          <span class="syn-row-head"><span class="nm">${esc(e.name)}</span><b>${eur(r.total)}</b></span>
+          <span class="syn-track"><i style="width:${max ? Math.max(r.total ? 2 : 0, Math.round(r.total / max * 100)) : 0}%"></i></span>
+          <span class="sub">${eventDates(e)} · ${r.count} vente${r.count > 1 ? 's' : ''} ${eventBadge(e)}</span></button>`).join('')}</div>
+      </section>
+      ${s.count || s.money.topped ? synKpis(s) : emptyCard('Rien pour cet événement', eventStatus(sel) === 'soon' ? 'Il n’a pas encore commencé : ses chiffres apparaîtront ici dès les premières ventes.' : 'Aucune vente ni recharge pendant ses dates.')}
+    </div>
+    ${s.count || s.money.topped ? synDetails(s, sel.start !== sel.end) : ''}`}
   </div>`;
 }
 
@@ -672,7 +951,7 @@ function topupAmountSheet(w) {
 function cardQrSheet(w) {
   sheet({
     title: `Carte ${w.code}${w.name ? ' · ' + esc(w.name) : ''}`,
-    body: `<div class="qr">${qrSvg(cardUrl(w))}</div>
+    body: `${qrBlock(cardUrl(w), assoBrand().logo)}
       <p class="asso-code">${w.code}</p>
       <p class="hint" style="text-align:center">Scanne ce QR avec l’appareil photo de ton téléphone pour garder ta carte. Le code sert si le QR ne passe pas.</p>`,
   });
@@ -793,7 +1072,7 @@ function assoProductSheet(p) {
     onOk: fd => {
       const name = fd.get('name').trim(), price = +fd.get('price'), emoji = fd.get('emoji');
       if (!name || !price) return false;
-      const target = p ?? { id: uid(), order: db.asso_products.length };
+      const target = p ?? { id: uid(), order: db.asso_products.length, ...(shownMenu() ? { eventId: shownMenu() } : {}) };
       Object.assign(target, { name, price });
       if (emoji && emoji !== CATS.find(([re]) => re.test(name))?.[1]) target.emoji = emoji; else delete target.emoji;
       if (!p) db.asso_products.push(target);
@@ -803,6 +1082,72 @@ function assoProductSheet(p) {
     if (!confirm(`Retirer « ${p.name} » ?`)) return;
     db.asso_products = db.asso_products.filter(x => x !== p); save(); dlg.close(); render();
   });
+}
+
+function eventSheet(ev) {
+  const today = soiree(Date.now());
+  const f = sheet({
+    title: ev ? 'Modifier l’événement' : 'Nouvel événement',
+    body: `<label class="f">Nom<input name="name" value="${esc(ev?.name ?? '')}" placeholder="Ex. Marché de Noël, Loto, Fête du village" required autocomplete="off"></label>
+      <div class="asso-dates"><label class="f">Premier jour<input type="date" name="start" value="${ev?.start ?? today}" required></label>
+        <label class="f">Dernier jour<input type="date" name="end" value="${ev?.end ?? today}" required></label></div>
+      <p class="hint">Une soirée qui finit après minuit compte pour le jour où elle a commencé.${ev ? '' : ' Tu donneras ensuite sa carte à l’événement dans Produits (ou il vendra la carte permanente).'}</p>
+      <p class="hint asso-status" id="evErr"></p>
+      ${ev ? `<button type="button" class="btn ghost-danger wide" id="assoDelEvent">${icon('trash')}Supprimer cet événement</button>
+        <p class="hint">Les ventes restent dans l’historique et le bilan des soirées ; seule la carte de l’événement est supprimée.</p>` : ''}`,
+    ok: ev ? 'Enregistrer' : 'Créer l’événement',
+    onOk: fd => {
+      const name = fd.get('name').trim(), start = fd.get('start'), end = fd.get('end');
+      if (!name || !start || !end) return false;
+      if (end < start) { f.querySelector('#evErr').textContent = 'Le dernier jour est avant le premier.'; return false; }
+      const saved = { ...ev, id: ev?.id ?? uid(), name, start, end };
+      saveEvent(saved);
+      ASSO.ui.menu = saved.id;
+    },
+  });
+  if (!ev) f.querySelector('[name=name]').focus();
+  f.querySelector('[name=start]').addEventListener('change', e => {
+    const end = f.querySelector('[name=end]');
+    if (end.value < e.target.value) end.value = e.target.value;
+  });
+  f.querySelector('#assoDelEvent')?.addEventListener('click', () => {
+    const n = menuOf(ev.id).length;
+    if (!confirm(`Supprimer « ${ev.name} »${n ? ` et sa carte (${n} produit${n > 1 ? 's' : ''})` : ''} ?`)) return;
+    removeEvent(ev.id);
+    if (ASSO.ui.menu === ev.id) ASSO.ui.menu = undefined;
+    if (ASSO.ui.event === ev.id) ASSO.ui.event = null;
+    dlg.close(); render();
+  });
+}
+
+function brandSheet() {
+  const b = assoBrand();
+  let logo = b.logo ?? null;
+  const prev = () => (logo ? `<img src="${esc(logo)}" alt="Logo">` : icon('users'));
+  const f = sheet({
+    title: 'Association',
+    body: `<label class="f">Nom de l’association<input name="name" value="${esc(b.name ?? '')}" placeholder="Ex. Comité des fêtes de Saint-Jean" autocomplete="off"></label>
+      <div class="f">Logo<div class="brand-pick"><span class="brand-prev" id="brandPrev">${prev()}</span>
+        <label class="btn">${icon('upload')}Choisir une image<input type="file" accept="image/*" id="brandFile" hidden></label>
+        <button type="button" class="btn ghost-danger" id="brandDel"${logo ? '' : ' hidden'}>Retirer</button></div></div>
+      <p class="hint asso-status" id="brandErr"></p>
+      <p class="hint">Le logo apparaît dans l’app, au centre des QR des cartes et en haut de la page « Ma carte » des participants. Une image carrée, sur fond clair, rend le mieux.</p>`,
+    ok: 'Enregistrer',
+    onOk: fd => {
+      const name = fd.get('name').trim();
+      saveAssoSettings({ brand: { ...(name ? { name } : {}), ...(logo ? { logo } : {}) } });
+      $('.rail .logo')?.replaceWith(...html(brandMark(assoBrand())));
+    },
+  });
+  const del = f.querySelector('#brandDel'), err = f.querySelector('#brandErr');
+  const show = () => { f.querySelector('#brandPrev').innerHTML = prev(); del.hidden = !logo; };
+  f.querySelector('#brandFile').onchange = async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    err.textContent = '';
+    try { logo = await resizeLogo(file); show(); } catch { err.textContent = 'Image illisible : essaie un PNG ou un JPEG.'; }
+  };
+  del.onclick = () => { logo = null; show(); };
 }
 
 function assoSettingsSheet() {
@@ -837,19 +1182,209 @@ function rememberCard(token, code) {
   try { localStorage.setItem(CARD_KEY, JSON.stringify([{ token, code }, ...cards].slice(0, 8))); } catch {}
 }
 
+// Solde du participant : lu sur le serveur par le seul jeton (fonction publique asso_card, voir
+// supabase/schema-asso-solde.sql). Il compte ce que les stands ont déjà synchronisé ; le dernier solde
+// lu reste sur le téléphone pour s'afficher hors ligne.
+const BAL_KEY = 'ardoise.asso.balances';
+function cachedCard(token) {
+  try { return JSON.parse(localStorage.getItem(BAL_KEY))?.[token] ?? null; } catch { return null; }
+}
+function cacheCard(token, entry) {
+  try { localStorage.setItem(BAL_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(BAL_KEY) || '{}'), [token]: entry })); } catch {}
+}
+
+async function fetchCard(token) {
+  const r = await fetch(`${CONFIG.url}/rest/v1/rpc/asso_card`, {
+    method: 'POST',
+    headers: { apikey: CONFIG.anonKey, Authorization: 'Bearer ' + CONFIG.anonKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_token: token }),
+  });
+  if (!r.ok) throw Object.assign(new Error(`${r.status}`), { server: true });
+  return r.json(); // null : carte pas (encore) sur le serveur
+}
+
+const signedEur = c => (c < 0 ? '−' : '') + eur(Math.abs(c));
+const whenLabel = at => {
+  const d = new Date(at), time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return localDay(at) === localDay(Date.now()) ? `à ${time}` : `le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} à ${time}`;
+};
+const RECENT_LABEL = { topup: 'Recharge', refund: 'Remboursement' };
+
+// state : { card, at, loading, error }. card === null : jeton inconnu du serveur.
+function cardBalanceHtml(state) {
+  const { card, at, loading, error } = state;
+  const refresh = `<button type="button" class="btn sm" data-act="assoCardRefresh"${loading ? ' disabled' : ''}>${loading ? 'Mise à jour…' : 'Actualiser'}</button>`;
+  if (!card) return `<div class="card-bal" id="cardBalance" aria-live="polite">
+    <span class="lbl">Solde</span>
+    <p class="sub">${loading ? 'Chargement du solde…' : error === 'offline' ? 'Solde indisponible sans réseau. Réessaie quand tu as du réseau.'
+      : error ? 'Solde indisponible pour le moment : le serveur ne répond pas. Réessaie plus tard.'
+      : card === null ? 'Solde pas encore disponible : la carte vient d’être créée. Réessaie dans un moment.' : ''}</p>
+    ${loading ? '' : refresh}</div>`;
+  return `<div class="card-bal${card.balance < 0 ? ' neg' : ''}" id="cardBalance" aria-live="polite">
+    <span class="lbl">Solde${card.name ? ' de ' + esc(card.name) : ''}</span>
+    <b>${signedEur(card.balance)}</b>
+    ${card.blocked ? '<p class="card-warn">Carte bloquée : adresse-toi à l’accueil.</p>'
+      : card.balance < 0 ? '<p class="card-warn">À régler à l’accueil.</p>' : ''}
+    <p class="sub">${error ? `${error === 'offline' ? 'Hors ligne' : 'Serveur indisponible'} · dernier solde connu ${whenLabel(at)}` : `Mis à jour ${whenLabel(at)}`}. Un achat fait sans réseau peut apparaître avec un peu de retard.</p>
+    ${refresh}
+  </div>`;
+}
+
+// Sous le QR, pour que le QR reste en haut de l'écran au moment de payer.
+const cardHistHtml = ({ card }) => `<div class="card-hist" id="cardHist">${card?.recent?.length ? `<span class="lbl">Derniers mouvements</span>${card.recent.map(m => `
+  <div><span>${esc(m.items || RECENT_LABEL[m.type] || '')}<small>${whenLabel(m.at)}</small></span><b>${m.amount > 0 ? '+' : ''}${signedEur(m.amount)}</b></div>`).join('')}` : ''}</div>`;
+
+let cardState = null;
+const html = s => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.childNodes; };
+function paintCard() {
+  if (!cardState) return;
+  if (cardState.card) {
+    const { org } = cardState.card, url = document.getElementById('cardQr')?.dataset.url;
+    document.getElementById('cardOrg')?.replaceWith(...html(cardOrgHtml(org)));
+    if (url) document.getElementById('cardQr').replaceWith(...html(cardQrHtml(url, org)));
+    if (url) useManifest(org, url.slice(url.indexOf('#')));
+  }
+  document.getElementById('cardBalance')?.replaceWith(...html(cardBalanceHtml(cardState)));
+  document.getElementById('cardHist')?.replaceWith(...html(cardHistHtml(cardState)));
+}
+async function refreshCard(token) {
+  if (!CONFIG.url) return;
+  const cached = cachedCard(token);
+  cardState = { card: cardState?.token === token ? cardState.card : cached?.card, at: cached?.at, token, loading: true };
+  paintCard();
+  try {
+    const card = await fetchCard(token);
+    if (card) cacheCard(token, { card, at: Date.now() });
+    cardState = { token, card, at: Date.now() };
+  } catch (e) {
+    cardState = { token, card: cached?.card, at: cached?.at, error: e.server ? 'server' : 'offline' };
+  }
+  if (location.hash.includes(token)) paintCard();
+}
+
+// ---------- « Installer ma carte » : une icône sur l'écran d'accueil ----------
+// Android (Chrome) : vraie fenêtre d'installation via beforeinstallprompt (HTTPS seulement).
+// iPhone : Apple ne permet pas de bouton d'installation, on montre le geste (Partager → Sur l'écran d'accueil).
+// L'icône ouvre l'app à sa page d'accueil : launchCard() y renvoie le participant vers sa carte.
+const INSTALL_KEY = 'ardoise.asso.installLater';
+const standalone = () => globalThis.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isTouch = () => navigator.maxTouchPoints > 0;
+let installPrompt = null;
+globalThis.addEventListener?.('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; paintInstall(); });
+globalThis.addEventListener?.('appinstalled', () => { installPrompt = null; paintInstall(); });
+
+function installHtml() {
+  let later = false;
+  try { later = !!localStorage.getItem(INSTALL_KEY); } catch {}
+  if (standalone() || later || !(installPrompt || isTouch())) return '<div id="cardInstall" hidden></div>';
+  const how = installPrompt ? '' : isIos()
+    ? `<ol class="install-steps"><li>Touche <b>Partager</b> ${svgIcon('<path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/>', 'install-ic')} en bas de l’écran</li><li>Puis <b>Sur l’écran d’accueil</b></li></ol>`
+    : `<ol class="install-steps"><li>Touche le menu <b>⋮</b> du navigateur</li><li>Puis <b>Ajouter à l’écran d’accueil</b> (ou <b>Installer l’application</b>)</li></ol>`;
+  return `<div class="card-install" id="cardInstall">
+    <b>Garde ta carte sur ton téléphone</b>
+    <p>Une icône sur ton écran d’accueil ouvre directement ta carte et ton solde, même sans réseau.</p>
+    ${how}
+    <div class="install-actions">${installPrompt ? `<button type="button" class="btn primary" data-act="assoInstall">${icon('download')}Installer ma carte</button>` : ''}
+      <button type="button" class="btn" data-act="assoInstallLater">Plus tard</button></div>
+  </div>`;
+}
+function paintInstall() {
+  document.getElementById('cardInstall')?.replaceWith(...html(installHtml()));
+}
+
+// Installée depuis la page d'une carte, l'app s'appelle « <association> - Ma carte », porte le logo
+// de l'association et s'ouvre sur cette carte : la page remplace son manifeste (Android), le titre et
+// l'icône lus par l'iPhone. Son id diffère de celui de l'app des bénévoles : les deux coexistent.
+// L'icône est faite sur place à partir du logo (carré blanc de 192 px), rien de plus à stocker.
+const iconCache = new Map();
+function logoIcon(logo) {
+  if (!iconCache.has(logo)) iconCache.set(logo, (async () => {
+    const img = new Image();
+    img.src = logo; await img.decode();
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = c.height = 192;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 192, 192);
+    const k = Math.min(152 / img.naturalWidth, 152 / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+    g.drawImage(img, (192 - w) / 2, (192 - h) / 2, w, h);
+    return c.toDataURL('image/png');
+  })().catch(() => null));
+  return iconCache.get(logo);
+}
+
+let manifestKey = null, manifestBlob = null;
+function useManifest(org, cardPath) {
+  const link = document.querySelector?.('link[rel=manifest]');
+  const name = cardPath ? (org?.name ? `${org.name} - Ma carte` : 'Ma carte') : 'Ardoise';
+  const key = cardPath ? name + cardPath + (org?.logo?.length ?? 0) : null;
+  if (!link || key === manifestKey) return;
+  manifestKey = key;
+  document.title = name;
+  document.querySelector('meta[name=apple-mobile-web-app-title]')?.setAttribute('content', name);
+  const touch = document.querySelector('link[rel=apple-touch-icon]');
+  const base = new URL('./', location.href).href;
+  const apply = icon => {
+    if (manifestKey !== key) return; // la page a changé pendant le dessin de l'icône
+    if (manifestBlob) URL.revokeObjectURL(manifestBlob);
+    manifestBlob = null;
+    touch?.setAttribute('href', icon ?? 'icon.png');
+    if (!cardPath) { link.href = 'manifest.webmanifest'; return; }
+    link.href = manifestBlob = URL.createObjectURL(new Blob([JSON.stringify({
+      id: base + '?carte', name, short_name: name,
+      start_url: location.origin + location.pathname + cardPath, scope: base, display: 'standalone',
+      background_color: '#1c1917', theme_color: '#1c1917',
+      icons: icon ? [{ src: icon, sizes: '192x192', type: 'image/png' }]
+        : [{ src: base + 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: base + 'icon.png', sizes: '512x512', type: 'image/png' }],
+    })], { type: 'application/manifest+json' }));
+  };
+  if (cardPath && org?.logo) logoIcon(org.logo).then(apply); else apply(null);
+}
+
+// Premier affichage de l'app ouverte depuis son icône, sans compte connecté : c'est un participant,
+// on ouvre sa dernière carte. Une seule fois : « Espace association » ramène ensuite à la connexion.
+let launched = false;
+function launchCard() {
+  useManifest(null);
+  if (launched) return false;
+  launched = true;
+  const c = savedCards()[0];
+  if (!standalone() || !c || location.hash.length > 2) return false;
+  location.hash = `#/w/${c.token}${c.code ? '/' + c.code : ''}`;
+  return true;
+}
+
+const cardPath = (token, code) => `#/w/${token}${code ? '/' + code : ''}`;
+const cardOrgHtml = org => `<div class="card-org" id="cardOrg">${brandMark(org)}<h1>Ma carte</h1>${org?.name ? `<p class="sub">${esc(org.name)}</p>` : ''}</div>`;
+const cardQrHtml = (url, org) => qrBlock(url, org?.logo, 'cardQr').replace('id="cardQr"', `id="cardQr" data-url="${esc(url)}"`);
+
 function viewWallet(token, code) {
   token = tokenOf(token || '');
   if (!token) { location.hash = '#/'; return; }
   code = /^\d{4}$/.test(code || '') ? code : savedCards().find(c => c.token === token)?.code ?? null;
   rememberCard(token, code);
   const others = savedCards().filter(c => c.token !== token);
-  app.innerHTML = `<div class="login"><form><div class="logo">A</div><h1>Ma carte</h1>
-    <div class="qr">${qrSvg(`${location.origin}${location.pathname}#/w/${token}${code ? '/' + code : ''}`)}</div>
+  const cached = cachedCard(token);
+  const org = cached?.card?.org;
+  app.innerHTML = `<div class="login"><form>${cardOrgHtml(org)}
+    ${CONFIG.url ? cardBalanceHtml({ card: cached?.card, at: cached?.at, loading: true }) : ''}
+    ${cardQrHtml(location.origin + location.pathname + cardPath(token, code), org)}
     ${code ? `<p class="asso-code">${code}</p>` : ''}
     <p class="sub" style="margin-bottom:0">Montre ce QR au stand pour payer${code ? ', ou donne ce code' : ''}. Garde cette page : capture d’écran ou favori.</p>
+    ${installHtml()}
+    ${CONFIG.url ? cardHistHtml({ card: cached?.card }) : ''}
     ${others.length ? `<p class="sub" style="margin:16px 0 0">Autres cartes sur ce téléphone : ${others.map(c => `<a href="#/w/${c.token}${c.code ? '/' + c.code : ''}">${c.code ?? 'carte'}</a>`).join(' · ')}</p>` : ''}
+    ${CONFIG.url && !session ? '<a class="card-staff" href="#/">Espace association : se connecter</a>' : ''}
   </form></div>`;
+  launched = true;
+  useManifest(org, cardPath(token, code));
+  refreshCard(token);
 }
+
+// Page de la carte rouverte (téléphone sorti de la poche) : solde relu.
+document.addEventListener?.('visibilitychange', () => {
+  const token = tokenOf(location.hash);
+  if (!document.hidden && token && location.hash.startsWith('#/w/')) refreshCard(token);
+});
 
 const savedCardLink = () => {
   const cards = savedCards();
@@ -861,10 +1396,40 @@ const savedCardLink = () => {
 document.head.insertAdjacentHTML('beforeend', `<style>
 .scanbox{margin-bottom:12px}
 .scanbox video{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:16px;background:#000}
-.qr{display:grid;place-items:center;margin:8px 0 4px}
-.qr svg{width:min(72vw,300px);height:auto;border-radius:12px}
+.qr{--qr:min(72vw,300px);position:relative;display:grid;place-items:center;margin:8px 0 4px}
+.qr svg{width:var(--qr);height:auto;border-radius:12px}
+.qr.has-logo img{position:absolute;top:50%;left:50%;box-sizing:border-box;width:calc(var(--qr) * .2);height:calc(var(--qr) * .2);padding:4px;border-radius:10px;background:#fff;object-fit:contain;transform:translate(-50%,-50%)}
+img.logo.brand-logo{padding:0;background:none;object-fit:contain}
+.login img.brand-logo{width:72px;height:72px}
+.card-org .brand-logo{display:block}
+.card-org .sub{margin:2px 0 16px}
+.card-install{margin:20px 0 0;padding:16px;border-radius:18px;background:var(--accent-soft);text-align:left}
+.card-install>b{display:block;font-size:16px}
+.card-install p{margin:4px 0 10px;color:var(--text-2);font-size:14px}
+.install-steps{margin:0 0 12px;padding-left:20px;font-size:14px}
+.install-steps li{margin:4px 0}
+.install-ic{width:16px;height:16px;vertical-align:-3px;color:var(--accent)}
+.install-actions{display:flex;flex-wrap:wrap;gap:8px}
+.install-actions .btn{flex:1 1 140px}
+.card-staff{display:block;margin-top:20px;color:var(--text-2);font-size:13px}
+.brand-sq{width:28px;height:28px;flex:none;border-radius:8px;object-fit:contain}
+.brand-pick{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:8px}
+.brand-prev{display:grid;place-items:center;width:72px;height:72px;border-radius:18px;background:var(--fill-2);color:var(--text-3);overflow:hidden}
+.brand-prev img{width:100%;height:100%;object-fit:contain}
 .asso-code{margin:4px 0 8px;text-align:center;font-size:34px;font-weight:700;letter-spacing:.12em;font-variant-numeric:tabular-nums}
 .asso-mycard{margin-top:16px}
+.card-bal{margin:4px 0 16px;padding:16px;border-radius:18px;background:var(--fill-2)}
+.card-bal .lbl{display:block;color:var(--text-2);font-size:13px;font-weight:600}
+.card-bal>b{display:block;margin:2px 0 4px;font-size:40px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.card-bal.neg>b,.card-warn{color:var(--bad)}
+.card-warn{margin:0 0 6px;font-weight:600}
+.login .card-bal .sub{margin:4px 0 12px;font-size:13px}
+.card-hist{margin-top:20px;text-align:left}
+.card-hist:empty{display:none}
+.card-hist .lbl{margin-bottom:4px}
+.card-hist div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--sep);font-size:14px}
+.card-hist small{display:block;color:var(--text-2);font-size:12px}
+.card-hist b{flex:none;font-variant-numeric:tabular-nums}
 .asso-cta{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px}
 .asso-cta .btn{flex:1 1 200px;min-height:52px;font-size:17px}
 .empty-card .asso-cta{justify-content:center}
@@ -895,6 +1460,79 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .asso-blocked span b{color:var(--bad)}
 #assoRemoveBtn{margin-top:12px}
 #assoRemoveBtn.armed{background:var(--bad);color:#fff}
+.asso-evname{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.asso-ev{margin:2px 0 0;color:var(--accent);font-weight:600}
+.asso-menus{flex:none;max-width:100%;margin-bottom:10px;overflow-x:auto;scrollbar-width:none}
+.asso-menus button{flex:none;padding:0 14px;white-space:nowrap}
+.asso-dates{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.asso-dates input{min-width:0}
+.syn-scope{flex:none;max-width:360px;margin:0 0 16px}
+.syn-evlink{display:inline-flex;align-items:center;gap:6px;margin:0 0 16px}
+.syn-evlink .i{width:16px;height:16px}
+.syn-evhead{color:var(--text-2);font-weight:600}
+.syn-evlist{display:grid;gap:4px;max-height:420px;overflow-y:auto}
+.syn-ev{display:block;width:100%;padding:10px 12px;border:0;border-radius:14px;background:none;color:var(--text);text-align:left}
+.syn-ev:hover{background:var(--fill-2)}
+.syn-ev.is-sel{box-shadow:inset 0 0 0 2px var(--text)}
+.syn-ev .syn-track{display:block}
+.syn-ev .sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--text-2);font-size:13px}
+.syn-day{position:relative}
+.syn-day.in-ev::after{content:'';position:absolute;left:30%;right:30%;bottom:3px;height:3px;border-radius:2px;background:currentColor;opacity:.45}
+.syn-cal-evs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:10px 0 0;color:var(--text-2);font-size:13px}
+.syn-cal-evs i{width:14px;height:3px;border-radius:2px;background:var(--text-2);opacity:.6}
+.syn-cal-evs button{padding:0;border:0;background:none;color:var(--accent);font-weight:600;font-size:13px}
+.syn-top{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
+.syn-top .syn-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.syn-top .syn-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;align-self:stretch;max-width:none;margin:0;padding:32px 24px;border-radius:20px;background:var(--surface);box-shadow:var(--shadow)}
+.syn-empty p{max-width:340px}
+.syn-cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.syn-cal-head h2{margin:0;font-size:17px}
+.syn-cal-head .iconbtn{width:34px;height:34px}
+.syn-cal-head .iconbtn:disabled,.page-head .monthnav .iconbtn:disabled{opacity:.35}
+.syn-week,.syn-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.syn-week span{padding-bottom:4px;color:var(--text-2);font-size:12px;font-weight:600;text-align:center}
+.syn-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:44px;padding:2px;border:0;border-radius:10px;background:none;color:var(--text);font-variant-numeric:tabular-nums}
+.syn-day b{font-size:14px;font-weight:500}
+.syn-day small{max-width:100%;overflow:hidden;font-size:10px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
+.syn-day:not(:disabled):hover{background:var(--fill-2)}
+.syn-day:disabled{color:var(--text-3)}
+.syn-day.is-today b{text-decoration:underline 2px;text-underline-offset:3px}
+.syn-day.is-sel{box-shadow:inset 0 0 0 2px var(--text)}
+.syn-cal .lv1,.syn-day.lv1:hover{background:color-mix(in srgb,var(--accent) 18%,var(--surface))}
+.syn-cal .lv2,.syn-day.lv2:hover{background:color-mix(in srgb,var(--accent) 42%,var(--surface))}
+.syn-cal .lv3,.syn-day.lv3:hover{background:var(--accent);color:var(--on-accent)}
+.syn-cal-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;color:var(--text-2);font-size:13px}
+.syn-legend{display:inline-flex;align-items:center;gap:3px;font-size:12px}
+.syn-legend i{width:12px;height:12px;border-radius:3px}
+.syn-legend i:first-child{margin-left:3px}.syn-legend i:last-child{margin-right:3px}
+.syn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.syn-card{min-width:0;padding:18px 18px 20px;border-radius:20px;background:var(--surface);box-shadow:var(--shadow)}
+.syn-card h2{margin:0 0 14px;font-size:19px}
+.syn-wide{grid-column:1/-1}
+.syn-rank{display:grid;gap:14px}
+.syn-row-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.syn-row-head .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.syn-row-head b{font-variant-numeric:tabular-nums}
+.syn-track{height:10px;margin:6px 0 4px;border-radius:4px;background:var(--fill-2)}
+.syn-track i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+.syn-row .sub{color:var(--text-2);font-size:13px}
+.syn-peak{margin:-6px 0 14px;color:var(--text-2)}
+.syn-cols{display:flex;align-items:stretch;gap:2px;height:180px;padding-top:8px;border-bottom:1px solid var(--sep)}
+.syn-col{position:relative;flex:1;display:flex;flex-direction:column;justify-content:flex-end;min-width:0;outline:none}
+.syn-col i{display:block;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--accent) 45%,var(--surface))}
+.syn-col.is-peak i{background:var(--accent)}
+.syn-col span{position:absolute;top:100%;left:0;right:0;padding-top:6px;color:var(--text-2);font-size:12px;text-align:center;font-variant-numeric:tabular-nums}
+.syn-col:hover i,.syn-col:focus-visible i{background:var(--accent)}
+.syn-col[data-tip]:hover::after,.syn-col[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:2;padding:6px 10px;border-radius:10px;background:var(--text);color:var(--surface);font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none}
+.syn-card .syn-cols{margin-bottom:26px}
+.syn-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.syn-table th{padding:0 0 8px;color:var(--text-2);font-size:13px;font-weight:600;text-align:right}
+.syn-table td{padding:10px 0;border-top:1px solid var(--sep);text-align:right}
+.syn-table th:first-child,.syn-table td:first-child{text-align:left}
+.syn-table tfoot td{font-weight:700}
+.syn-cash{margin:14px 0 0;color:var(--text-2)}
+.syn-cash b{color:var(--text)}
+@media (max-width:759px){.syn-grid,.syn-top{grid-template-columns:minmax(0,1fr)}.syn-top .syn-empty{padding:20px 16px}.syn-empty .empty-ic{width:52px;height:52px;margin-bottom:10px;border-radius:16px}.syn-empty .empty-ic .i{width:26px;height:26px}.syn-empty h2{font-size:20px}.syn-empty p{margin-bottom:14px}.syn-col span{font-size:11px}.syn-col:nth-child(even) span{visibility:hidden}}
 .hrow.is-voided .nm{text-decoration:line-through;color:var(--text-2)}
 .asso-toggle{display:flex;align-items:center;gap:12px;min-height:48px;margin-bottom:10px;font-weight:500}
 .asso-toggle input{width:24px;height:24px;flex:none;accent-color:var(--accent)}
@@ -924,30 +1562,33 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 
 const ASSO = {
   // Un poste « stand » ne fait qu'encaisser : un seul onglet, pas de cartes, produits ni bilan.
-  get TABS() { return isAccueil() ? ['', 'cartes', 'produits', 'bilan'] : ['']; },
+  get TABS() { return isAccueil() ? ['', 'cartes', 'synthese', 'bilan', 'produits'] : ['']; },
   railKey: () => 'asso-' + (assoDevice()?.role ?? 'setup'),
   ui: { q: '', day: null },
   cart: loadCart(),
   rail() {
     const all = isAccueil();
-    return `<div class="logo">A</div>
+    return `${brandMark(assoBrand())}
       <a class="tab" href="#/" data-r="">${icon('register')}<span>Vendre</span></a>
       ${all ? `<a class="tab" href="#/cartes" data-r="cartes">${icon('users')}<span>Cartes</span></a>
-      <a class="tab" href="#/produits" data-r="produits">${icon('box')}<span>Produits</span></a>
-      <a class="tab" href="#/bilan" data-r="bilan">${icon('receipt')}<span>Bilan</span></a>` : ''}
+      <a class="tab" href="#/synthese" data-r="synthese">${svgIcon('<path d="M3 3v18h18"/><path d="M8 17V11M13 17V7M18 17v-4"/>')}<span>Synthèse</span></a>
+      <a class="tab" href="#/bilan" data-r="bilan">${icon('receipt')}<span>Bilan</span></a>
+      <a class="tab" href="#/produits" data-r="produits">${icon('box')}<span>Produits</span></a>` : ''}
       <div class="spacer"></div>
       <button class="tab sync" id="syncBtn" data-act="sync">${icon('cloud')}<span></span><i class="st"></i></button>`;
   },
   render(route) {
+    useManifest(null);
     if (!assoDevice()) return viewSetup();
     if (!isAccueil()) return viewStand();
-    ({ cartes: viewCards, produits: viewAssoProducts, bilan: viewBilan }[route] ?? viewStand)();
+    ({ cartes: viewCards, synthese: viewSynthese, produits: viewAssoProducts, bilan: viewBilan }[route] ?? viewStand)();
   },
   renderWalletList,
   viewWallet,
   savedCardLink,
+  launchCard,
   actions: {
-    assoAdd: t => { cartAdd(assoProducts().find(p => p.id === t.dataset.id)); render(); },
+    assoAdd: t => { cartAdd(db.asso_products.find(p => p.id === t.dataset.id)); render(); },
     assoCartDec: t => { cartDec(t.dataset.id); render(); },
     assoPay: () => payCardSheet(),
     assoNewCard: () => isAccueil() && newCardSheet(),
@@ -955,16 +1596,42 @@ const ASSO = {
     assoOpenWallet: t => isAccueil() && walletDetailSheet(t.dataset.id),
     assoEditProd: t => isAccueil() && assoProductSheet(db.asso_products.find(x => x.id === t.dataset.id)),
     assoUp: t => {
-      const list = assoProducts(), i = list.findIndex(p => p.id === t.dataset.id);
+      const list = menuOf(shownMenu()), i = list.findIndex(p => p.id === t.dataset.id);
       [list[i - 1], list[i]] = [list[i], list[i - 1]];
       list.forEach((p, n) => p.order = n);
       save(); render();
     },
     assoSettings: () => isAccueil() && assoSettingsSheet(),
+    assoBrand: () => isAccueil() && brandSheet(),
     assoDevice: () => deviceSheet(),
     assoPickAccueil: () => setPoste('accueil'),
     assoPickStand: t => setPoste('stand', assoStands().find(s => s.id === t.dataset.id)),
     assoEditStand: t => isAccueil() && standSheet(assoStands().find(s => s.id === t.dataset.id)),
-    assoDay: t => { ASSO.ui.day = shiftDay(ASSO.ui.day ?? soiree(Date.now()), +t.dataset.d); render(); },
+    assoEditEvent: t => isAccueil() && eventSheet(assoEvents().find(e => e.id === t.dataset.id)),
+    assoMenu: t => { ASSO.ui.menu = t.dataset.id || null; render(); },
+    assoCopyMenu: t => {
+      if (!isAccueil() || menuOf(shownMenu()).length) return;
+      copyMenu(t.dataset.from || null, shownMenu()); render();
+      toast('Carte recopiée : modifie les prix si besoin');
+    },
+    assoInstall: async () => {
+      if (!installPrompt) return;
+      installPrompt.prompt();
+      await installPrompt.userChoice.catch(() => {});
+      installPrompt = null; paintInstall();
+    },
+    assoInstallLater: () => {
+      try { localStorage.setItem(INSTALL_KEY, '1'); } catch {}
+      paintInstall();
+    },
+    assoCardRefresh: () => refreshCard(tokenOf(location.hash)),
+    assoScope: t => { ASSO.ui.scope = t.dataset.scope; render(); },
+    assoShowEvent: t => { ASSO.ui.scope = 'event'; ASSO.ui.event = t.dataset.id; render(); },
+    assoDay: t => {
+      const d = stepSoiree(shownDay(), +t.dataset.d);
+      if (d) { ASSO.ui.day = d; ASSO.ui.month = null; render(); }
+    },
+    assoPickDay: t => { ASSO.ui.day = t.dataset.day; render(); },
+    assoMonth: t => { ASSO.ui.month = shiftMonth(ASSO.ui.month ?? shownDay().slice(0, 7), +t.dataset.d); render(); },
   },
 };

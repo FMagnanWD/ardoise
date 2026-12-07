@@ -6,8 +6,8 @@ Fichiers :
 
 - `index.html` : toute l'application (HTML, CSS, JS, sans dépendance).
 - `asso.js` : le mode associatif (cartes prépayées), chargé en plus pour les comptes en mode *asso*.
-- `sw.js`, `manifest.webmanifest`, `icon.png` : ouverture hors ligne et icône sur l'écran d'accueil.
-- `supabase/schema.sql` : la table de synchronisation. `supabase/schema-asso.sql` : à exécuter une fois en plus, sur un projet déjà créé, pour activer le mode associatif.
+- `sw.js`, `manifest.webmanifest`, `icon.png`, `icon-192.png` : ouverture hors ligne et icône sur l'écran d'accueil.
+- `supabase/schema.sql` : la table de synchronisation. `supabase/schema-asso.sql` puis `supabase/schema-asso-solde.sql` : à exécuter une fois en plus, sur un projet déjà créé, pour activer le mode associatif et le solde sur la page du participant.
 
 ## Fonctionnement
 
@@ -28,15 +28,18 @@ Un compte est soit en mode **caisse** (l'ardoise ci-dessus), soit en mode **asso
 - **Paiement** : un écran plein (✓ vert ou ✕ rouge, solde restant, vibration) confirme chaque débit ; « Annuler ce paiement » reste proposé quelques secondes. Une vente faite sans synchro récente est marquée « hors ligne ».
 - **Corrections** : rien ne s'efface. *Annuler* (en deux appuis) ajoute une annulation visible dans l'historique ; le bilan ne compte pas les mouvements annulés.
 - **Carte perdue** : *Cartes → carte → Carte perdue* crée une carte de remplacement (même prénom), y transfère le solde et bloque l'ancienne. Les transferts sont affichés à part dans le bilan, hors recettes.
+- **Association** : *Produits → Réglages → Association* donne un nom et un logo à l'association. Le logo est réduit à 160 px avant d'être enregistré. Il apparaît dans le menu de l'app, au centre des QR des cartes (le QR passe alors en correction « H », toujours lisible) et en haut de la page « Ma carte » des participants, servi par `asso_card`.
+- **Événements** : *Produits → Événements* crée un événement (Noël, loto, fête…) avec un nom et ses dates, sur un ou plusieurs jours. Chaque événement peut avoir sa propre carte, avec ses produits et ses prix, recopiable depuis la carte permanente ou un autre événement. Pendant ses dates, les stands vendent automatiquement sa carte, ou la carte permanente s'il n'en a pas. Les événements sont gardés dans les réglages du compte, à côté des stands : aucun changement de base. Leurs chiffres se lisent par leurs dates, donc corriger les dates corrige aussi les chiffres. Les cartes des participants servent à tous les événements.
+- **Synthèse** : *Par soirée* (calendrier du mois, soirées teintées selon les ventes) ou *Par événement* (liste des événements avec leurs ventes pour les comparer, puis le détail du choisi : stands, produits, ventes par jour, heures, encaissements).
 - **Bilan** : par soirée (de 6 h à 6 h), avec l'encaissé par moyen de paiement, les espèces à compter par poste Accueil et les ventes par stand.
-- **Carte du participant** : à la création, l'accueil affiche le QR ; le participant le scanne avec l'appareil photo de son téléphone, ce qui ouvre sa carte (`#/w/<jeton>`, sans compte ni réseau). Il la garde en capture d'écran ou en favori ; l'écran de connexion propose aussi « Voir ma carte » sur ce téléphone.
+- **Carte du participant** : à la création, l'accueil affiche le QR ; le participant le scanne avec l'appareil photo de son téléphone, ce qui ouvre sa carte (`#/w/<jeton>`, sans compte). Il la garde en capture d'écran ou en favori ; l'écran de connexion propose aussi « Voir ma carte » sur ce téléphone. La page affiche son solde et ses derniers mouvements, lus sur le serveur par la fonction publique `asso_card` (`supabase/schema-asso-solde.sql`) : elle ne répond qu'au jeton secret du QR et ne rend que cette carte. Sans réseau, la page montre le dernier solde lu, avec son heure ; un achat fait par un stand hors ligne n'apparaît qu'après la synchro de ce stand.
+- **Installer sa carte** : la page « Ma carte » propose au participant de la garder sur son écran d'accueil. Sur Android (Chrome, en HTTPS), un bouton ouvre la fenêtre d'installation ; sur iPhone, où Apple n'autorise pas de bouton, la page montre le geste (Partager → Sur l'écran d'accueil). « Plus tard » masque la proposition sur ce téléphone. L'icône installée s'appelle « <association> - Ma carte » et porte le logo de l'association : il est mis sur un carré blanc de 192 px, dessiné sur la page, rien de plus n'est stocké. Elle ouvre l'app : sans compte connecté, elle va directement à la dernière carte gardée, et « Espace association » ramène à la connexion.
 - **Lecture des QR** : lecteur natif du navigateur quand il existe (Android/Chrome), sinon `vendor/jsQR.js` (iPhone/iPad), chargé seulement au premier scan. `vendor/qrcode.js` dessine les QR. Les deux sont des fichiers locaux, sans CDN.
-- **Non fait dans cette version** : la page du participant montre son QR mais pas son solde (il faudrait une fonction Supabase publique en lecture seule).
 
 ## En ligne
 
 - Application : https://ardoisebar.pages.dev (Cloudflare Pages, projet `ardoisebar`).
-- Publier une nouvelle version : copier `index.html`, `asso.js`, `sw.js`, `manifest.webmanifest`, `icon.png` et le dossier `vendor/` dans un dossier vide, puis `npx wrangler@4 pages deploy <dossier> --project-name ardoisebar --branch main`.
+- Publier une nouvelle version : copier `index.html`, `asso.js`, `sw.js`, `manifest.webmanifest`, `icon.png`, `icon-192.png` et le dossier `vendor/` dans un dossier vide, puis `npx wrangler@4 pages deploy <dossier> --project-name ardoisebar --branch main`.
 - Supabase : projet `ardoise` (`khiikjnjqtmleamgizjn`, région Paris). Inscriptions fermées. Connexion par identifiant : `caisse` correspond au compte `caisse@ardoise.local` (Authentication → Users).
 - Mot de passe de la base : trousseau macOS, élément `ardoise-supabase-db`.
 - Anti-pause : le Worker Cloudflare `ardoise-keepalive` (dossier `keepalive/`) interroge la base tous les 3 jours pour que le projet gratuit ne soit pas mis en pause pendant une fermeture. Publier une modification : `cd keepalive && npx wrangler@4 deploy`.

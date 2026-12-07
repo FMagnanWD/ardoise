@@ -348,7 +348,7 @@ details.more summary::-webkit-details-marker{display:none}
 <dialog id="dlg"></dialog>
 <div id="toast"></div>
 <script src="vendor/qrcode.js"></script>
-<script src="asso.js"></script>
+<script src="asso.js?v=13"></script>
 <script>
 // Synchronisation Supabase : renseigner l'URL du projet et la clé "anon" (voir README.md).
 // Laissés vides, l'application fonctionne en local uniquement, sur cet appareil.
@@ -807,7 +807,7 @@ function render() {
   const tab = route === 'c' ? '' : route === 'ticket' ? 'caisse' : route;
   document.querySelectorAll('.rail a.tab').forEach(a => a.classList.toggle('on', a.dataset.r === tab));
   $('.app').classList.toggle('no-rail', !!isLogin);
-  if (CONFIG.url && !session) viewLogin();
+  if (CONFIG.url && !session) { if (!ASSO.launchCard()) viewLogin(); } // icône d'un participant : sa carte
   else if (session?.mustChange) viewNewPassword();
   else if (session?.mode === 'asso') ASSO.render(route, id);
   else ({ c: () => viewPos(id), caisse: viewCaisse, ticket: () => viewReceipt(id), produits: viewProducts }[route] ?? (() => viewPos(null)))();

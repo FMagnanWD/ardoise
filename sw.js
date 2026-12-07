@@ -1,10 +1,12 @@
 // Garde l'application en cache pour qu'elle s'ouvre même sans réseau.
 // Réseau d'abord (pour recevoir les mises à jour), cache si le réseau échoue ou traîne plus de 3 s.
-const CACHE = 'ardoise-v12';
-const FILES = ['./', './index.html', './asso.js', './vendor/qrcode.js', './vendor/jsQR.js', './manifest.webmanifest', './icon.png'];
+// cache: 'no-cache' / 'reload' : toujours revalider auprès du serveur, sinon le cache HTTP du navigateur
+// peut resservir un ancien fichier et la mise à jour n'arrive jamais.
+const CACHE = 'ardoise-v14';
+const FILES = ['./', './index.html', './asso.js', './vendor/qrcode.js', './vendor/jsQR.js', './manifest.webmanifest', './icon.png', './icon-192.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
@@ -15,7 +17,7 @@ self.addEventListener('activate', e => e.waitUntil(
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || /^\/(rest|auth)\//.test(url.pathname)) return;
-  const net = caches.open(CACHE).then(c => fetch(e.request).then(r => {
+  const net = caches.open(CACHE).then(c => fetch(e.request, { cache: 'no-cache' }).then(r => {
     if (r.ok) c.put(e.request, r.clone());
     return r;
   }));
