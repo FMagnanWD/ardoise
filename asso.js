@@ -458,7 +458,8 @@ function viewStand() {
   const counts = Object.fromEntries(ASSO.cart.map(l => [l.productId, l.qty]));
   const ev = currentEvent(), direct = directPayAllowed();
   app.innerHTML = `<div class="page asso-stand"><div class="page-head"><div><h1>${esc(posteName())}</h1>${ev ? `<p class="sub asso-ev">${esc(ev.name)}</p>` : ''}</div>
-      <button class="btn sm" data-act="assoDevice">${icon('register')}Changer de poste</button></div>
+      <div class="asso-head-btns">${direct || mySales().length ? `<button class="btn sm" data-act="assoSales">${svgIcon(ICON_UNDO)}Dernières ventes</button>` : ''}
+      <button class="btn sm" data-act="assoDevice">${icon('register')}Changer de poste</button></div></div>
     ${d.role === 'accueil' ? accueilButtons() : ''}
     <div class="tiles">${sellingMenu().map(p => `<button class="tile" data-act="assoAdd" data-id="${p.id}" style="--h:${hueFor(p)}"><span class="emo">${emojiFor(p)}</span><span class="nm">${esc(p.name)}</span><span class="pr">${eur(p.price)}</span>${counts[p.id] ? `<b class="cnt">${counts[p.id]}</b>` : ''}</button>`).join('')}
       ${direct ? `<button class="tile free" data-act="assoFree"><span class="emo">${icon('plus')}</span><span class="nm">Montant libre</span><span class="pr">Entrée, don…</span></button>` : ''}
@@ -1005,6 +1006,40 @@ function payDirectSheet() {
       ok: true, title: `Encaissé ${eur(total)}`, detail: `${method === 'Espèces' ? 'En espèces' : 'Par CB'} · sans carte`,
       undo: () => { voidMove(id, 'annulé à la caisse'); setCart(lines); render(); toast('Vente annulée, articles remis dans le panier'); },
     });
+  });
+}
+
+// Ventes sans carte de la soirée faites sur ce poste, les plus récentes d'abord. Rembourser = annuler la
+// vente : elle sort des chiffres et reste visible, barrée. Un poste ne voit pas les ventes des autres.
+function mySales() {
+  const today = soiree(Date.now()), device = assoDevice().device;
+  const voided = new Set(db.asso_moves.filter(m => m.type === 'void').map(m => m.target));
+  return db.asso_moves.filter(m => m.type === 'sale' && m.device === device && soiree(m.at) === today)
+    .map(m => ({ ...m, voided: voided.has(m.id) })).sort((a, b) => b.at - a.at);
+}
+
+function salesSheet() {
+  const sales = mySales();
+  const f = sheet({
+    title: 'Dernières ventes sans carte',
+    body: `<p class="hint">Pour rembourser, annule la vente : elle sort des chiffres de la soirée. Une vente par CB se rembourse aussi sur le terminal bancaire.</p>
+      <div class="hlist">${sales.map(m => `<div class="hrow ${m.voided ? 'is-voided' : ''}">
+        <span class="grow"><span class="nm">${eur(spendTotal(m))} · ${summary(m.lines)}</span>
+        <span class="sub">${hm(m.at)} · ${esc(m.method)}${m.voided ? ' · annulée' : ''}</span></span>
+        ${m.voided ? '' : `<button type="button" class="btn sm asso-void" data-void="${m.id}" aria-label="Annuler cette vente">${svgIcon(ICON_UNDO)}Annuler</button>`}</div>`).join('') || '<p class="none">Aucune vente sans carte ce soir sur ce poste.</p>'}</div>`,
+  });
+  f.querySelectorAll('[data-void]').forEach(b => b.onclick = () => {
+    if (!b.classList.contains('armed')) {
+      f.querySelectorAll('.asso-void.armed').forEach(x => { x.classList.remove('armed'); x.innerHTML = `${svgIcon(ICON_UNDO)}Annuler`; });
+      b.classList.add('armed');
+      b.textContent = 'Confirmer';
+      return;
+    }
+    const m = sales.find(s => s.id === b.dataset.void);
+    voidMove(m.id, 'remboursé au stand');
+    dlg.close(); render();
+    toast(m.method === 'CB' ? `Vente annulée : rembourse ${eur(spendTotal(m))} sur le terminal CB` : `Vente annulée : rends ${eur(spendTotal(m))} en espèces`);
+    setTimeout(salesSheet);
   });
 }
 
@@ -1607,6 +1642,7 @@ img.logo.brand-logo{padding:0;background:none;object-fit:contain}
 .asso-actions .btn{flex:1 1 140px}
 .asso-more{margin-top:14px}
 .asso-void{color:var(--text-2);white-space:nowrap}
+.asso-head-btns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .asso-void .i{width:16px;height:16px}
 .asso-void.armed{background:var(--bad);color:#fff}
 .crow.is-blocked .nm{color:var(--text-2)}
@@ -1778,6 +1814,7 @@ const ASSO = {
     assoCartDec: t => { cartDec(t.dataset.id); render(); },
     assoPay: () => payCardSheet(),
     assoPayDirect: () => payDirectSheet(),
+    assoSales: () => salesSheet(),
     assoCsv: t => isAccueil() && reportCsv(t.dataset.key),
     assoFree: () => directPayAllowed() && freeAmountSheet(),
     assoNewCard: () => isAccueil() && newCardSheet(),
