@@ -62,7 +62,8 @@ const eventStatus = e => { const t = soiree(Date.now()); return e.end < t ? 'pas
 const eventBadge = e => ({ now: '<span class="badge green">En cours</span>', soon: '<span class="badge orange">À venir</span>', past: '' })[eventStatus(e)];
 
 // ---------- Cœur pur : mouvements, solde, autorisation ----------
-// Un mouvement est de type 'topup' (recharge), 'spend' (achat), 'refund' (remboursement)
+// Un mouvement est de type 'topup' (recharge), 'spend' (achat par carte), 'sale' (vente sans carte,
+// payée en espèces ou CB au stand, sans walletId), 'refund' (remboursement)
 // ou 'void' (annulation d'un des trois précédents, jamais une suppression).
 
 function effect(m) {
@@ -120,6 +121,18 @@ function recordSpend(walletId, lines, standName, fresh) {
   save();
   return { ...r, moveId: id };
 }
+
+// Vente sans carte (loto, entrée, don…), permise pendant un événement qui l'accepte. Aucune carte
+// n'est débitée : la vente compte dans les ventes du stand et dans l'encaissé, jamais dans un solde.
+const DIRECT_METHODS = ['Espèces', 'CB'];
+const directPayAllowed = () => !!currentEvent()?.directPay;
+function recordSale(lines, method, standName) {
+  const id = uid();
+  db.asso_moves.push({ id, type: 'sale', lines, method, at: Date.now(), standId: standName, device: assoDevice().device });
+  save();
+  return id;
+}
+const isSale = m => m.type === 'spend' || m.type === 'sale';
 
 function recordTopup(walletId, amount, method, standName) {
   db.asso_moves.push({ id: uid(), type: 'topup', walletId, amount, method, at: Date.now(), standId: standName, device: assoDevice().device });
@@ -374,10 +387,10 @@ function viewSetup() {
   app.innerHTML = `<div class="login"><form>${brandMark(assoBrand())}<h1>Ce poste</h1>
     <p class="sub">Choisis ce que fait cet appareil pendant l’événement. Ce choix reste sur cet appareil.</p>
     <div class="postes">
-      <button type="button" class="poste" data-act="assoPickAccueil"><b>Accueil</b><span>Crée et recharge les cartes, gère les stands, les produits et le bilan</span></button>
+      <button type="button" class="poste" data-act="assoPickAccueil"><b>Accueil</b><span>Crée et recharge les cartes, gère la configuration (événements, carte, stands) et voit le bilan</span></button>
       ${standChoices(null)}
     </div>
-    ${stands.length ? '' : '<p class="hint" style="margin:14px 0 0">Aucun stand pour l’instant : configure d’abord un appareil en Accueil, puis crée les stands dans l’onglet Produits.</p>'}
+    ${stands.length ? '' : '<p class="hint" style="margin:14px 0 0">Aucun stand pour l’instant : configure d’abord un appareil en Accueil, puis crée les stands dans l’onglet Configuration.</p>'}
   </form></div>`;
 }
 
@@ -387,7 +400,7 @@ function deviceSheet() {
     title: 'Changer de poste',
     body: `<p class="hint">Poste actuel : <b>${esc(posteName())}</b>. Les ventes déjà faites gardent leur poste d’origine.</p>
       <div class="postes">${standChoices(d.role === 'stand' ? d.standId : null)}</div>
-      ${assoStands().length ? '' : '<p class="hint">Aucun stand créé. L’Accueil les ajoute dans l’onglet Produits.</p>'}
+      ${assoStands().length ? '' : '<p class="hint">Aucun stand créé. L’Accueil les ajoute dans l’onglet Configuration.</p>'}
       ${d.role === 'accueil'
         ? `<label class="f">Nom de ce poste d’accueil<input name="accName" value="${esc(d.standName || 'Accueil')}" placeholder="Accueil"></label>`
         : `<div class="asso-unlock"><b>Passer en Accueil</b>
@@ -443,16 +456,19 @@ const accueilButtons = () => `<div class="asso-cta">
 function viewStand() {
   const d = assoDevice();
   const counts = Object.fromEntries(ASSO.cart.map(l => [l.productId, l.qty]));
-  const ev = currentEvent();
+  const ev = currentEvent(), direct = directPayAllowed();
   app.innerHTML = `<div class="page asso-stand"><div class="page-head"><div><h1>${esc(posteName())}</h1>${ev ? `<p class="sub asso-ev">${esc(ev.name)}</p>` : ''}</div>
       <button class="btn sm" data-act="assoDevice">${icon('register')}Changer de poste</button></div>
     ${d.role === 'accueil' ? accueilButtons() : ''}
-    <div class="tiles">${sellingMenu().map(p => `<button class="tile" data-act="assoAdd" data-id="${p.id}" style="--h:${hueFor(p)}"><span class="emo">${emojiFor(p)}</span><span class="nm">${esc(p.name)}</span><span class="pr">${eur(p.price)}</span>${counts[p.id] ? `<b class="cnt">${counts[p.id]}</b>` : ''}</button>`).join('')
-      || `<p class="hint">Aucun produit. ${d.role === 'accueil' ? 'Ajoute-en dans l’onglet Produits.' : 'Demande à l’Accueil d’en ajouter.'}</p>`}</div>
-    ${ASSO.cart.length ? `<div class="t-foot asso-cart">
+    <div class="tiles">${sellingMenu().map(p => `<button class="tile" data-act="assoAdd" data-id="${p.id}" style="--h:${hueFor(p)}"><span class="emo">${emojiFor(p)}</span><span class="nm">${esc(p.name)}</span><span class="pr">${eur(p.price)}</span>${counts[p.id] ? `<b class="cnt">${counts[p.id]}</b>` : ''}</button>`).join('')}
+      ${direct ? `<button class="tile free" data-act="assoFree"><span class="emo">${icon('plus')}</span><span class="nm">Montant libre</span><span class="pr">Entrée, don…</span></button>` : ''}
+      ${sellingMenu().length || direct ? '' : `<p class="hint">Aucun produit. ${d.role === 'accueil' ? 'Ajoute-en dans l’onglet Configuration.' : 'Demande à l’Accueil d’en ajouter.'}</p>`}</div>
+    ${ASSO.cart.length ? `<div class="t-foot asso-cart${direct ? ' has-direct' : ''}">
         <div class="chips">${ASSO.cart.map(l => `<button type="button" class="chip-btn" data-act="assoCartDec" data-id="${l.productId}" aria-label="Retirer un ${esc(l.label)}">${icon('minus')}${l.qty > 1 ? l.qty + '× ' : ''}${esc(l.label)}</button>`).join('')}</div>
         <div class="sum big"><span>Total</span><b>${eur(cartTotal())}</b></div>
-        <button class="btn primary xl" data-act="assoPay">${icon('coin')}Payer par carte</button>
+        ${direct ? `<div class="asso-pay"><button class="btn primary xl" data-act="assoPay">${icon('coin')}Carte</button>
+          <button class="btn xl" data-act="assoPayDirect">Espèces / CB</button></div>`
+          : `<button class="btn primary xl" data-act="assoPay">${icon('coin')}Payer par carte</button>`}
       </div>` : ''}
   </div>`;
 }
@@ -482,7 +498,7 @@ function viewCards() {
   renderWalletList();
 }
 
-// Carte affichée dans l'onglet Produits : choisie par l'Accueil, sinon celle de l'événement en cours.
+// Carte affichée dans l'onglet Configuration : choisie par l'Accueil, sinon celle de l'événement en cours.
 const shownMenu = () => (ASSO.ui.menu !== undefined && (ASSO.ui.menu === null || assoEvents().some(e => e.id === ASSO.ui.menu)) ? ASSO.ui.menu : currentEvent()?.id ?? null);
 
 function viewAssoProducts() {
@@ -491,11 +507,11 @@ function viewAssoProducts() {
   // Carte vide d'un événement : proposer de recopier une carte existante plutôt que tout ressaisir.
   const sources = [null, ...events.map(e => e.id)].filter(id => id !== menu && menuOf(id).length).slice(0, 3);
   const menuName = id => id ? esc(events.find(e => e.id === id).name) : 'Carte permanente';
-  app.innerHTML = `<div class="page"><div class="page-head"><h1>Produits</h1><button class="btn primary" data-act="assoEditProd">${icon('plus')}Nouveau</button></div>
+  app.innerHTML = `<div class="page"><div class="page-head"><h1>Configuration</h1></div>
     <div class="section-head"><h2>Événements</h2><button class="btn sm" data-act="assoEditEvent">${icon('plus')}Nouvel événement</button></div>
-    <div class="group">${events.map(e => `<button class="setrow" data-act="assoEditEvent" data-id="${e.id}">${icon('clock')}<span class="grow"><span class="asso-evname">${esc(e.name)}${eventBadge(e)}</span><span class="sub">${eventDates(e)} · ${menuOf(e.id).length ? `${menuOf(e.id).length} produit${menuOf(e.id).length > 1 ? 's' : ''}` : 'carte permanente'}</span></span>${icon('chev')}</button>`).join('')
+    <div class="group">${events.map(e => `<button class="setrow" data-act="assoEditEvent" data-id="${e.id}">${icon('clock')}<span class="grow"><span class="asso-evname">${esc(e.name)}${eventBadge(e)}</span><span class="sub">${eventDates(e)}${e.directPay ? ' · sans carte accepté' : ''} · ${menuOf(e.id).length ? `${menuOf(e.id).length} produit${menuOf(e.id).length > 1 ? 's' : ''}` : 'carte permanente'}</span></span>${icon('chev')}</button>`).join('')
       || '<p class="hint" style="padding:8px 16px">Aucun événement. Crée un événement (Noël, loto, fête…) pour lui donner sa propre carte et suivre ses chiffres à part.</p>'}</div>
-    <div class="section-head"><h2>Carte</h2></div>
+    <div class="section-head"><h2>Carte</h2><button class="btn sm" data-act="assoEditProd">${icon('plus')}Produit</button></div>
     ${events.length ? `<div class="segtabs asso-menus" role="tablist">${[null, ...events.map(e => e.id)].map(id => `<button type="button" role="tab" class="${id === menu ? 'on' : ''}" aria-selected="${id === menu}" data-act="assoMenu" data-id="${id ?? ''}">${id ? esc(events.find(e => e.id === id).name) : 'Permanente'}</button>`).join('')}</div>` : ''}
     <p class="hint">${ev ? `Vendue pendant ${esc(ev.name)} (${eventDates(ev)}).${list.length ? '' : ' Tant qu’elle est vide, les stands vendent la carte permanente.'}` : events.length ? 'Vendue en dehors des événements, et pendant un événement qui n’a pas sa propre carte.' : 'L’ordre ici est celui des tuiles du poste de vente.'}</p>
     ${!list.length && ev && sources.length ? `<div class="asso-cta">${sources.map(id => `<button class="btn" data-act="assoCopyMenu" data-from="${id ?? ''}">Recopier : ${menuName(id)}</button>`).join('')}</div>` : ''}
@@ -527,7 +543,7 @@ function soireeIndex() {
   for (const m of db.asso_moves) {
     if (m.type === 'void' || voided.has(m.id)) continue;
     const d = soiree(m.at), e = idx.get(d) ?? { sales: 0, count: 0 };
-    if (m.type === 'spend') { e.sales += spendTotal(m); e.count++; }
+    if (isSale(m)) { e.sales += spendTotal(m); e.count++; }
     idx.set(d, e);
   }
   return idx;
@@ -561,20 +577,24 @@ function bilan(day) {
   const moves = db.asso_moves.filter(m => m.type !== 'void' && !voided.has(m.id) && has(soiree(m.at)));
   const topups = moves.filter(m => m.type === 'topup' && m.method !== TRANSFER);
   const refunds = moves.filter(m => m.type === 'refund' && m.method !== TRANSFER);
-  const spends = moves.filter(m => m.type === 'spend');
-  const money = [...topups, ...refunds];
-  const net = list => sum(list.filter(m => m.type === 'topup'), m => m.amount) - sum(list.filter(m => m.type === 'refund'), m => m.amount);
+  const spends = moves.filter(m => m.type === 'spend'), direct = moves.filter(m => m.type === 'sale');
+  // Encaissé = recharges + ventes sans carte − remboursements.
+  const money = [...topups, ...direct, ...refunds];
+  const amountIn = m => (m.type === 'sale' ? spendTotal(m) : m.amount);
+  const net = list => sum(list.filter(m => m.type !== 'refund'), amountIn) - sum(list.filter(m => m.type === 'refund'), m => m.amount);
   const cash = money.filter(m => m.method === 'Espèces');
   return {
     topped: sum(topups, m => m.amount),
     refunded: sum(refunds, m => m.amount),
     spent: sum(spends, spendTotal),
+    direct: sum(direct, spendTotal),
+    cashed: net(money),
     byMethod: [...new Set(money.map(m => m.method))].map(method => {
       const list = money.filter(m => m.method === method);
-      return { method, in: sum(list.filter(m => m.type === 'topup'), m => m.amount), out: sum(list.filter(m => m.type === 'refund'), m => m.amount), net: net(list) };
+      return { method, in: sum(list.filter(m => m.type !== 'refund'), amountIn), out: sum(list.filter(m => m.type === 'refund'), m => m.amount), net: net(list) };
     }),
     cashByPoste: [...new Set(cash.map(m => m.standId))].map(poste => ({ poste, net: net(cash.filter(m => m.standId === poste)) })),
-    salesByPoste: [...new Set(spends.map(m => m.standId))].map(poste => ({ poste, total: sum(spends.filter(m => m.standId === poste), spendTotal) })),
+    salesByPoste: [...new Set([...spends, ...direct].map(m => m.standId))].map(poste => ({ poste, total: sum([...spends, ...direct].filter(m => m.standId === poste), spendTotal) })),
     transferred: sum(moves.filter(m => m.type === 'topup' && m.method === TRANSFER), m => m.amount),
     voidedCount: db.asso_moves.filter(m => m.type === 'void' && has(soiree(m.at))).length,
     offlineCount: spends.filter(m => m.offline).length,
@@ -591,10 +611,11 @@ function viewBilan() {
   const signed = c => (c < 0 ? '−' : '') + eur(Math.abs(c));
   app.innerHTML = `<div class="page"><div class="page-head"><h1>Bilan</h1>${dayNav(day)}</div>
     <div class="kpis"><div class="kpi"><span>Rechargé</span><b>${eur(b.topped)}</b></div>
-      <div class="kpi"><span>Dépensé aux stands</span><b>${eur(b.spent)}</b></div>
+      <div class="kpi"><span>Payé par carte aux stands</span><b>${eur(b.spent)}</b></div>
+      ${b.direct ? `<div class="kpi"><span>Vendu sans carte</span><b>${eur(b.direct)}</b></div>` : ''}
       <div class="kpi"><span>Remboursé</span><b>${eur(b.refunded)}</b></div></div>
     <div class="section-head"><h2>Encaissé par moyen de paiement</h2></div>
-    ${b.byMethod.length ? bilanRows([...b.byMethod.map(r => [esc(r.method), signed(r.net)]), ['<b>Total encaissé</b>', signed(b.topped - b.refunded)]]) : '<p class="hint">Aucune recharge cette soirée.</p>'}
+    ${b.byMethod.length ? bilanRows([...b.byMethod.map(r => [esc(r.method), signed(r.net)]), ['<b>Total encaissé</b>', signed(b.cashed)]]) : '<p class="hint">Rien d’encaissé cette soirée.</p>'}
     ${b.cashByPoste.length ? `<div class="section-head"><h2>Espèces à compter</h2></div>${bilanRows(b.cashByPoste.map(r => [esc(r.poste || 'Poste inconnu'), signed(r.net)]))}` : ''}
     ${b.salesByPoste.length ? `<div class="section-head"><h2>Ventes par stand</h2></div>${bilanRows(b.salesByPoste.map(r => [esc(r.poste || 'Poste inconnu'), eur(r.total)]))}` : ''}
     ${b.transferred || b.voidedCount || b.offlineCount ? `<div class="section-head"><h2>À savoir</h2></div>${bilanRows([
@@ -618,7 +639,7 @@ const hourLabel = h => `${(h + 6) % 24} h`;
 function synthese(day) {
   const has = inScope(day);
   const voided = new Set(db.asso_moves.filter(m => m.type === 'void').map(m => m.target));
-  const spends = db.asso_moves.filter(m => m.type === 'spend' && !voided.has(m.id) && has(soiree(m.at)));
+  const spends = db.asso_moves.filter(m => isSale(m) && !voided.has(m.id) && has(soiree(m.at)));
   const total = sum(spends, spendTotal);
   const group = (items, key) => {
     const map = new Map();
@@ -684,8 +705,8 @@ function calendar(day, idx) {
 }
 
 const synKpis = s => `<div class="kpis syn-kpis">
-  <div class="kpi"><span>Ventes aux stands</span><b>${eur(s.total)}</b></div>
-  <div class="kpi"><span>Encaissé net</span><b>${signedEur(s.money.topped - s.money.refunded)}</b></div>
+  <div class="kpi"><span>Ventes aux stands</span><b>${eur(s.total)}</b>${s.money.direct ? `<small>dont ${eur(s.money.direct)} sans carte</small>` : ''}</div>
+  <div class="kpi"><span>Encaissé net</span><b>${signedEur(s.money.cashed)}</b></div>
   <div class="kpi"><span>Nombre de ventes</span><b>${s.count}</b></div>
   <div class="kpi"><span>Panier moyen</span><b>${eur(s.basket)}</b></div>
 </div>`;
@@ -721,11 +742,12 @@ function synDetails(s, multiDay) {
 
     <section class="syn-card syn-wide"><h2>Encaissements</h2>
       <table class="syn-table">
-        <thead><tr><th>Moyen de paiement</th><th>Rechargé</th><th>Remboursé</th><th>Net</th></tr></thead>
+        <thead><tr><th>Moyen de paiement</th><th>Encaissé</th><th>Remboursé</th><th>Net</th></tr></thead>
         <tbody>${m.byMethod.map(r => `<tr><td>${esc(r.method)}</td><td>${eur(r.in)}</td><td>${r.out ? '−' + eur(r.out) : '—'}</td><td><b>${signedEur(r.net)}</b></td></tr>`).join('')
           || '<tr><td colspan="4" class="muted">Aucune recharge.</td></tr>'}</tbody>
-        <tfoot><tr><td>Total</td><td>${eur(m.topped)}</td><td>${m.refunded ? '−' + eur(m.refunded) : '—'}</td><td><b>${signedEur(m.topped - m.refunded)}</b></td></tr></tfoot>
+        <tfoot><tr><td>Total</td><td>${eur(m.topped + m.direct)}</td><td>${m.refunded ? '−' + eur(m.refunded) : '—'}</td><td><b>${signedEur(m.cashed)}</b></td></tr></tfoot>
       </table>
+      ${m.direct ? `<p class="hint">Dont ${eur(m.direct)} de ventes sans carte, et ${eur(m.topped)} de recharges de cartes.</p>` : ''}
       ${m.cashByPoste.length ? `<p class="sub syn-cash">Espèces à compter : ${m.cashByPoste.map(r => `<b>${esc(r.poste || 'Poste inconnu')}</b> ${signedEur(r.net)}`).join(' · ')}</p>` : ''}
       ${m.transferred ? `<p class="hint">${eur(m.transferred)} transférés entre cartes (cartes perdues), hors recettes.</p>` : ''}
     </section>
@@ -743,7 +765,7 @@ function viewSynthese() {
   const day = shownDay();
   const idx = soireeIndex(), prev = [...idx.keys()].sort().findLast(d => d < day);
   const s = synthese(day), m = s.money, ev = eventOfDay(day);
-  const empty = !s.count && !m.topped;
+  const empty = !s.count && !m.topped && !m.refunded;
   app.innerHTML = `<div class="page syn"><div class="page-head"><h1>Synthèse</h1>${dayNav(day)}</div>
     ${synScope('soiree')}
     ${ev ? `<button class="chip-btn syn-evlink" data-act="assoShowEvent" data-id="${ev.id}">${esc(ev.name)} · voir tout l’événement ${icon('chev')}</button>` : ''}
@@ -765,8 +787,8 @@ function viewEventSynthese() {
   const s = rows.find(r => r.e === sel)?.s;
   app.innerHTML = `<div class="page syn"><div class="page-head"><h1>Synthèse</h1>${sel ? `<span class="syn-evhead">${esc(sel.name)} · ${eventDates(sel)}</span>` : ''}</div>
     ${synScope('event')}
-    ${!events.length ? emptyCard('Aucun événement', 'Crée un événement (Noël, loto, fête…) dans l’onglet Produits : ses chiffres se retrouvent ici, comparés aux autres.',
-      `<a class="btn" href="#/produits">${icon('box')}Aller aux Produits</a>`) : `
+    ${!events.length ? emptyCard('Aucun événement', 'Crée un événement (Noël, loto, fête…) dans l’onglet Configuration : ses chiffres se retrouvent ici, comparés aux autres.',
+      `<a class="btn" href="#/config">${ICON_CONFIG}Aller à la Configuration</a>`) : `
     <div class="syn-top">
       <section class="syn-card syn-events"><h2>Événements</h2>
         <div class="syn-evlist">${rows.map(({ e, s: r }) => `<button class="syn-ev${e === sel ? ' is-sel' : ''}" data-act="assoShowEvent" data-id="${e.id}" aria-pressed="${e === sel}">
@@ -786,6 +808,7 @@ const svgIcon = (d, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" fill
 const ICON_CHECK = '<path d="M20 6 9 17l-5-5"/>';
 const ICON_CROSS = '<path d="M18 6 6 18M6 6l12 12"/>';
 const ICON_UNDO = '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>';
+const ICON_CONFIG = svgIcon('<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>');
 const ICON_OFFLINE = '<path d="M2 2l20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.8M19 12.9a10 10 0 0 0-1.6-1.3M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 11 5"/><circle cx="12" cy="20" r="1"/>';
 
 // Résultat d'un paiement, plein écran : lisible de loin, dans le noir, en un coup d'œil.
@@ -866,6 +889,43 @@ async function payCard(text, lines, total, f) {
     f.busy = false;
     if (!f.paid) okBtn.disabled = false;
   }
+}
+
+// Sans carte : un appui sur le moyen de paiement enregistre la vente (pas d'étape de plus en plein rush).
+function payDirectSheet() {
+  if (!ASSO.cart.length || !directPayAllowed()) return;
+  const total = cartTotal(), lines = ASSO.cart.map(l => ({ ...l }));
+  const f = sheet({
+    title: `Encaisser ${eur(total)} sans carte`,
+    body: `<div class="asso-methods">${DIRECT_METHODS.map(m => `<button type="button" class="btn xl${m === 'Espèces' ? ' primary' : ''}" data-method="${m}">${m === 'Espèces' ? icon('coin') : ''}${m}</button>`).join('')}</div>
+      <p class="hint">Aucune carte n’est débitée : la vente compte dans les chiffres du stand et dans l’encaissé. Les espèces sont à compter au stand en fin de soirée.</p>`,
+  });
+  f.querySelectorAll('[data-method]').forEach(b => b.onclick = () => {
+    if (f.paid) return;
+    f.paid = true;
+    const method = b.dataset.method, id = recordSale(lines, method, posteName());
+    dlg.close(); setCart([]); render();
+    showResult({
+      ok: true, title: `Encaissé ${eur(total)}`, detail: `${method === 'Espèces' ? 'En espèces' : 'Par CB'} · sans carte`,
+      undo: () => { voidMove(id, 'annulé à la caisse'); setCart(lines); render(); toast('Vente annulée, articles remis dans le panier'); },
+    });
+  });
+}
+
+// Montant libre : une ligne de panier sans produit. Même libellé = même ligne dans la synthèse.
+function freeAmountSheet() {
+  sheet({
+    title: 'Montant libre',
+    body: `<label class="f">Libellé<input name="label" placeholder="Ex. Entrée, don, grille de loto" autocomplete="off" maxlength="40"></label>${keypad('amount', 0)}`,
+    ok: 'Ajouter au panier',
+    onOk: fd => {
+      const amount = +fd.get('amount'), label = fd.get('label').trim() || 'Montant libre';
+      if (!amount) return false;
+      const id = 'libre:' + norm(label), same = ASSO.cart.find(l => l.productId === id && l.price === amount);
+      if (same) same.qty++; else ASSO.cart.push({ productId: id, label, price: amount, qty: 1 });
+      setCart(ASSO.cart);
+    },
+  });
 }
 
 const TOPUP_METHODS = ['Espèces', 'CB', 'Chèque', 'Autre'];
@@ -1091,7 +1151,8 @@ function eventSheet(ev) {
     body: `<label class="f">Nom<input name="name" value="${esc(ev?.name ?? '')}" placeholder="Ex. Marché de Noël, Loto, Fête du village" required autocomplete="off"></label>
       <div class="asso-dates"><label class="f">Premier jour<input type="date" name="start" value="${ev?.start ?? today}" required></label>
         <label class="f">Dernier jour<input type="date" name="end" value="${ev?.end ?? today}" required></label></div>
-      <p class="hint">Une soirée qui finit après minuit compte pour le jour où elle a commencé.${ev ? '' : ' Tu donneras ensuite sa carte à l’événement dans Produits (ou il vendra la carte permanente).'}</p>
+      <label class="asso-toggle"><input type="checkbox" name="direct" ${ev?.directPay ? 'checked' : ''}><span>Encaissement sans carte : les stands peuvent aussi encaisser en espèces ou CB, et saisir un montant libre (loto, entrée, don…)</span></label>
+      <p class="hint">Une soirée qui finit après minuit compte pour le jour où elle a commencé.${ev ? '' : ' Tu donneras ensuite sa carte à l’événement dans Configuration → Carte (ou il vendra la carte permanente).'}</p>
       <p class="hint asso-status" id="evErr"></p>
       ${ev ? `<button type="button" class="btn ghost-danger wide" id="assoDelEvent">${icon('trash')}Supprimer cet événement</button>
         <p class="hint">Les ventes restent dans l’historique et le bilan des soirées ; seule la carte de l’événement est supprimée.</p>` : ''}`,
@@ -1100,7 +1161,7 @@ function eventSheet(ev) {
       const name = fd.get('name').trim(), start = fd.get('start'), end = fd.get('end');
       if (!name || !start || !end) return false;
       if (end < start) { f.querySelector('#evErr').textContent = 'Le dernier jour est avant le premier.'; return false; }
-      const saved = { ...ev, id: ev?.id ?? uid(), name, start, end };
+      const saved = { ...ev, id: ev?.id ?? uid(), name, start, end, directPay: fd.get('direct') === 'on' };
       saveEvent(saved);
       ASSO.ui.menu = saved.id;
     },
@@ -1436,6 +1497,10 @@ img.logo.brand-logo{padding:0;background:none;object-fit:contain}
 .asso-cart .chips{grid-column:1/-1;grid-row:1;margin-bottom:6px}
 .asso-cart .sum{grid-column:1;grid-row:2}
 .asso-cart .btn.xl{grid-column:2;grid-row:2}
+.asso-cart.has-direct .sum{grid-column:1/-1}
+.asso-pay{grid-column:1/-1;grid-row:3;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.asso-cart .asso-pay .btn.xl{grid-column:auto;grid-row:auto;min-width:0}
+.asso-methods{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
 .asso-cart .chip-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px}
 .asso-cart .chip-btn .i{width:16px;height:16px}
 .asso-held{font-weight:700;color:var(--text)}
@@ -1465,7 +1530,8 @@ img.logo.brand-logo{padding:0;background:none;object-fit:contain}
 .asso-menus{flex:none;max-width:100%;margin-bottom:10px;overflow-x:auto;scrollbar-width:none}
 .asso-menus button{flex:none;padding:0 14px;white-space:nowrap}
 .asso-dates{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.asso-dates input{min-width:0}
+.asso-dates .f{min-width:0}
+.asso-dates input{width:100%;min-width:0}
 .syn-scope{flex:none;max-width:360px;margin:0 0 16px}
 .syn-evlink{display:inline-flex;align-items:center;gap:6px;margin:0 0 16px}
 .syn-evlink .i{width:16px;height:16px}
@@ -1561,8 +1627,8 @@ img.logo.brand-logo{padding:0;background:none;object-fit:contain}
 // ---------- Objet exposé à index.html ----------
 
 const ASSO = {
-  // Un poste « stand » ne fait qu'encaisser : un seul onglet, pas de cartes, produits ni bilan.
-  get TABS() { return isAccueil() ? ['', 'cartes', 'synthese', 'bilan', 'produits'] : ['']; },
+  // Un poste « stand » ne fait qu'encaisser : un seul onglet, pas de cartes, synthèse, bilan ni configuration.
+  get TABS() { return isAccueil() ? ['', 'cartes', 'synthese', 'bilan', 'config'] : ['']; },
   railKey: () => 'asso-' + (assoDevice()?.role ?? 'setup'),
   ui: { q: '', day: null },
   cart: loadCart(),
@@ -1573,7 +1639,7 @@ const ASSO = {
       ${all ? `<a class="tab" href="#/cartes" data-r="cartes">${icon('users')}<span>Cartes</span></a>
       <a class="tab" href="#/synthese" data-r="synthese">${svgIcon('<path d="M3 3v18h18"/><path d="M8 17V11M13 17V7M18 17v-4"/>')}<span>Synthèse</span></a>
       <a class="tab" href="#/bilan" data-r="bilan">${icon('receipt')}<span>Bilan</span></a>
-      <a class="tab" href="#/produits" data-r="produits">${icon('box')}<span>Produits</span></a>` : ''}
+      <a class="tab" href="#/config" data-r="config">${ICON_CONFIG}<span>Configuration</span></a>` : ''}
       <div class="spacer"></div>
       <button class="tab sync" id="syncBtn" data-act="sync">${icon('cloud')}<span></span><i class="st"></i></button>`;
   },
@@ -1581,7 +1647,8 @@ const ASSO = {
     useManifest(null);
     if (!assoDevice()) return viewSetup();
     if (!isAccueil()) return viewStand();
-    ({ cartes: viewCards, synthese: viewSynthese, produits: viewAssoProducts, bilan: viewBilan }[route] ?? viewStand)();
+    // « produits » : ancienne adresse de l'onglet Configuration, gardée pour les favoris.
+    ({ cartes: viewCards, synthese: viewSynthese, config: viewAssoProducts, produits: viewAssoProducts, bilan: viewBilan }[route] ?? viewStand)();
   },
   renderWalletList,
   viewWallet,
@@ -1591,6 +1658,8 @@ const ASSO = {
     assoAdd: t => { cartAdd(db.asso_products.find(p => p.id === t.dataset.id)); render(); },
     assoCartDec: t => { cartDec(t.dataset.id); render(); },
     assoPay: () => payCardSheet(),
+    assoPayDirect: () => payDirectSheet(),
+    assoFree: () => directPayAllowed() && freeAmountSheet(),
     assoNewCard: () => isAccueil() && newCardSheet(),
     assoTopupFlow: () => isAccueil() && topupFlow(),
     assoOpenWallet: t => isAccueil() && walletDetailSheet(t.dataset.id),
