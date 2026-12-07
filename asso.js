@@ -609,7 +609,7 @@ function viewBilan() {
   const held = sum(liveWallets(), w => Math.max(0, walletBalance(w.id)));
   const negatives = db.asso_wallets.map(w => ({ w, balance: walletBalance(w.id) })).filter(x => x.balance < 0).sort((a, c) => a.balance - c.balance);
   const signed = c => (c < 0 ? '−' : '') + eur(Math.abs(c));
-  app.innerHTML = `<div class="page"><div class="page-head"><h1>Bilan</h1>${dayNav(day)}</div>
+  app.innerHTML = `<div class="page"><div class="page-head"><h1>Bilan</h1><div class="head-tools">${exportBtn(day)}${dayNav(day)}</div></div>
     <div class="kpis"><div class="kpi"><span>Rechargé</span><b>${eur(b.topped)}</b></div>
       <div class="kpi"><span>Payé par carte aux stands</span><b>${eur(b.spent)}</b></div>
       ${b.direct ? `<div class="kpi"><span>Vendu sans carte</span><b>${eur(b.direct)}</b></div>` : ''}
@@ -766,7 +766,7 @@ function viewSynthese() {
   const idx = soireeIndex(), prev = [...idx.keys()].sort().findLast(d => d < day);
   const s = synthese(day), m = s.money, ev = eventOfDay(day);
   const empty = !s.count && !m.topped && !m.refunded;
-  app.innerHTML = `<div class="page syn"><div class="page-head"><h1>Synthèse</h1>${dayNav(day)}</div>
+  app.innerHTML = `<div class="page syn"><div class="page-head"><h1>Synthèse</h1><div class="head-tools">${exportBtn(day)}${dayNav(day)}</div></div>
     ${synScope('soiree')}
     ${ev ? `<button class="chip-btn syn-evlink" data-act="assoShowEvent" data-id="${ev.id}">${esc(ev.name)} · voir tout l’événement ${icon('chev')}</button>` : ''}
     <div class="syn-top">${calendar(day, idx)}
@@ -785,7 +785,7 @@ function viewEventSynthese() {
   const rows = events.map(e => ({ e, s: synthese(d => e.start <= d && d <= e.end) }));
   const max = Math.max(0, ...rows.map(r => r.s.total));
   const s = rows.find(r => r.e === sel)?.s;
-  app.innerHTML = `<div class="page syn"><div class="page-head"><h1>Synthèse</h1>${sel ? `<span class="syn-evhead">${esc(sel.name)} · ${eventDates(sel)}</span>` : ''}</div>
+  app.innerHTML = `<div class="page syn"><div class="page-head"><h1>Synthèse</h1>${sel ? `<div class="head-tools"><span class="syn-evhead">${esc(sel.name)} · ${eventDates(sel)}</span>${exportBtn('ev:' + sel.id)}</div>` : ''}</div>
     ${synScope('event')}
     ${!events.length ? emptyCard('Aucun événement', 'Crée un événement (Noël, loto, fête…) dans l’onglet Configuration : ses chiffres se retrouvent ici, comparés aux autres.',
       `<a class="btn" href="#/config">${ICON_CONFIG}Aller à la Configuration</a>`) : `
@@ -800,6 +800,102 @@ function viewEventSynthese() {
     </div>
     ${s.count || s.money.topped ? synDetails(s, sel.start !== sel.end) : ''}`}
   </div>`;
+}
+
+// ---------- Rapport imprimable (PDF) et export CSV ----------
+// #/rapport/<soirée> ou #/rapport/ev:<id> : une page « document » noir sur blanc, A4. Le PDF passe par la
+// fenêtre d'impression du navigateur (« Enregistrer en PDF »), qui marche partout sans bibliothèque.
+// Mêmes calculs que la Synthèse et le Bilan : les mouvements annulés ne comptent pas.
+
+function reportScope(key) {
+  if (key?.startsWith('ev:')) {
+    const e = assoEvents().find(x => x.id === key.slice(3));
+    return e && { key, title: e.name, sub: e.start === e.end ? dayLabel(e.start) : `Du ${dayLabel(e.start).toLowerCase()} au ${dayLabel(e.end).toLowerCase()}`,
+      file: `${e.name} ${e.start}`, filter: d => e.start <= d && d <= e.end, multiDay: e.start !== e.end };
+  }
+  return /^\d{4}-\d{2}-\d{2}$/.test(key ?? '') && { key, title: `Soirée du ${dayLabel(key).toLowerCase()}`, sub: eventOfDay(key)?.name ?? '', file: `Soirée ${key}`, filter: key, multiDay: false };
+}
+const exportBtn = key => `<a class="btn sm" href="#/rapport/${key}">${icon('download')}Exporter</a>`;
+
+function viewReport(key) {
+  const sc = reportScope(key);
+  if (!sc) { location.hash = '#/synthese'; return; }
+  const s = synthese(sc.filter), m = s.money, brand = assoBrand();
+  const pct = c => (s.total ? Math.round(c / s.total * 100) + ' %' : '—');
+  const row = (cells, cls = '') => `<tr${cls ? ` class="${cls}"` : ''}>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+  const table = (head, rows, foot) => `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table>`;
+  const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+  document.title = `Bilan ${sc.file}${brand.name ? ' - ' + brand.name : ''}`;
+  app.innerHTML = `<div class="page report-page">
+    <div class="page-head noprint"><button type="button" class="btn" onclick="history.length > 1 ? history.back() : location.hash = '#/synthese'">${icon('back')}Retour</button>
+      <div class="report-actions"><button class="btn" data-act="assoCsv" data-key="${sc.key}">${icon('download')}CSV (tableur)</button>
+      <button class="btn primary" data-act="print">${icon('printer')}Imprimer / PDF</button></div></div>
+    <p class="hint noprint">Dans la fenêtre d’impression, choisis « Enregistrer en PDF » pour garder le fichier ou l’envoyer.</p>
+    <article class="report">
+      <header>${brand.logo ? `<img src="${esc(brand.logo)}" alt="">` : ''}<div>
+        ${brand.name ? `<p class="r-org">${esc(brand.name)}</p>` : ''}<h1>Bilan · ${esc(sc.title)}</h1>
+        <p class="r-sub">${sc.sub ? esc(sc.sub) + ' · ' : ''}édité le ${new Date().toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })}</p></div></header>
+
+      ${!s.count && !m.topped && !m.refunded ? '<p>Aucune vente ni recharge sur cette période.</p>' : `
+      <h2>Résumé</h2>
+      ${table(['', 'Montant'], [
+        row(['Ventes aux stands', eur(s.total)], 'b'),
+        row(['dont payées par carte', eur(m.spent)]),
+        ...(m.direct ? [row(['dont vendues sans carte (espèces, CB)', eur(m.direct)])] : []),
+        row(['Recharges de cartes', eur(m.topped)]),
+        row(['Remboursements', m.refunded ? '−' + eur(m.refunded) : '—']),
+        row(['Encaissé net (recharges + ventes sans carte − remboursements)', signedEur(m.cashed)], 'b'),
+        row(['Nombre de ventes', s.count]), row(['Panier moyen', eur(s.basket)]),
+      ])}
+
+      <h2>Encaissé par moyen de paiement</h2>
+      ${m.byMethod.length ? table(['Moyen', 'Encaissé', 'Remboursé', 'Net'], m.byMethod.map(r => row([esc(r.method), eur(r.in), r.out ? '−' + eur(r.out) : '—', signedEur(r.net)])),
+        row(['Total', eur(m.topped + m.direct), m.refunded ? '−' + eur(m.refunded) : '—', signedEur(m.cashed)])) : '<p>Rien d’encaissé.</p>'}
+      ${m.cashByPoste.length ? `<h3>Espèces à compter</h3>${table(['Poste', 'Espèces'], m.cashByPoste.map(r => row([esc(r.poste || 'Poste inconnu'), signedEur(r.net)])))}` : ''}
+
+      <h2>Ventes par stand</h2>
+      ${s.byStand.length ? table(['Stand', 'Ventes', 'Montant', 'Part'], s.byStand.map(r => row([esc(r.name), r.count, eur(r.total), pct(r.total)]))) : '<p>Aucune vente.</p>'}
+
+      ${sc.multiDay && s.byDay.length ? `<h2>Ventes par jour</h2>${table(['Jour', 'Ventes', 'Montant'], s.byDay.map(r => row([esc(r.name), r.count, eur(r.total)])))}` : ''}
+
+      <h2>Produits vendus</h2>
+      ${s.products.length ? table(['Produit', 'Quantité', 'Montant', 'Part'], s.products.map(r => row([esc(r.name), r.qty, eur(r.total), pct(r.total)])),
+        row(['Total', sum(s.products, r => r.qty), eur(s.total), s.total ? '100 %' : '—'])) : '<p>Aucune vente.</p>'}
+
+      ${s.hours.length ? `<h2>Ventes par heure${sc.multiDay ? ' (toutes soirées)' : ''}</h2>${table(['Heure', 'Ventes', 'Montant'], s.hours.filter(b => b.count).map(b => row([`${hourLabel(b.h)} – ${hourLabel(b.h + 1)}`, b.count, eur(b.total)])))}` : ''}
+
+      ${m.transferred || m.voidedCount || m.offlineCount ? `<h2>À savoir</h2><ul>
+        ${m.transferred ? `<li>${eur(m.transferred)} transférés entre cartes (cartes perdues), hors recettes.</li>` : ''}
+        ${m.voidedCount ? `<li>${plural(m.voidedCount, 'mouvement annulé')}, exclus des chiffres.</li>` : ''}
+        ${m.offlineCount ? `<li>${plural(m.offlineCount, 'vente faite')} hors ligne.</li>` : ''}</ul>` : ''}`}
+      <p class="r-foot">Solde détenu par les participants sur l’ensemble des cartes, au moment de l’édition : ${eur(sum(liveWallets(), w => Math.max(0, walletBalance(w.id))))}.</p>
+    </article>
+  </div>`;
+}
+
+// CSV pour tableur : une ligne par article vendu et par recharge ou remboursement. Point-virgule et
+// virgule décimale (Excel en français), BOM pour les accents.
+function reportCsv(key) {
+  const sc = reportScope(key);
+  if (!sc) return;
+  const has = inScope(sc.filter), voided = new Set(db.asso_moves.filter(m => m.type === 'void').map(m => m.target));
+  const codeOf = id => db.asso_wallets.find(w => w.id === id)?.code ?? '';
+  const num = c => (c / 100).toFixed(2).replace('.', ',');
+  const cell = v => (/[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const TYPE = { spend: 'Achat par carte', sale: 'Vente sans carte', topup: 'Recharge', refund: 'Remboursement' };
+  const rows = [['Date', 'Heure', 'Soirée', 'Événement', 'Type', 'Poste', 'Carte', 'Moyen de paiement', 'Article', 'Quantité', 'Prix unitaire', 'Montant']];
+  for (const m of [...db.asso_moves].sort((a, b) => a.at - b.at)) {
+    if (!TYPE[m.type] || voided.has(m.id) || !has(soiree(m.at))) continue;
+    const d = new Date(m.at), base = [localDay(m.at), d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }), soiree(m.at), eventOfDay(soiree(m.at))?.name ?? '',
+      m.method === TRANSFER ? 'Transfert (carte perdue)' : TYPE[m.type], m.standId ?? '', codeOf(m.walletId)];
+    if (m.lines) for (const l of m.lines) rows.push([...base, m.type === 'spend' ? 'Carte' : m.method, l.label, l.qty, num(l.price), num(l.price * l.qty)]);
+    else rows.push([...base, m.method ?? '', '', '', '', num(m.type === 'refund' ? -m.amount : m.amount)]);
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r => r.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = `${sc.file}.csv`.replace(/[\\/:*?"<>|]/g, '-');
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 // ---------- Fenêtres (sheets) ----------
@@ -1547,6 +1643,27 @@ img.logo.brand-logo{padding:0;background:none;object-fit:contain}
 .syn-cal-evs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:10px 0 0;color:var(--text-2);font-size:13px}
 .syn-cal-evs i{width:14px;height:3px;border-radius:2px;background:var(--text-2);opacity:.6}
 .syn-cal-evs button{padding:0;border:0;background:none;color:var(--accent);font-weight:600;font-size:13px}
+.head-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
+.report-actions{display:flex;flex-wrap:wrap;gap:8px}
+.report{max-width:800px;margin:12px auto 0;padding:40px 44px;border-radius:6px;background:#fff;color:#111;box-shadow:0 10px 40px rgba(0,0,0,.12);font-size:14px;line-height:1.45}
+.report header{display:flex;align-items:center;gap:18px;padding-bottom:16px;border-bottom:2px solid #111}
+.report header img{width:64px;height:64px;object-fit:contain}
+.report h1{margin:0;font-size:24px;letter-spacing:-.01em}
+.report .r-org{margin:0 0 2px;font-weight:700;color:#444}
+.report .r-sub{margin:4px 0 0;color:#555}
+.report h2{margin:26px 0 8px;font-size:16px;break-after:avoid}
+.report h3{margin:16px 0 6px;font-size:14px;break-after:avoid}
+.report table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;break-inside:auto}
+.report tr{break-inside:avoid}
+.report th{padding:6px 8px;border-bottom:1px solid #111;font-size:12px;text-align:right;color:#444}
+.report td{padding:6px 8px;border-bottom:1px solid #ddd;text-align:right}
+.report th:first-child,.report td:first-child{text-align:left}
+.report tr.b td,.report tfoot td{font-weight:700}
+.report tfoot td{border-top:1px solid #111;border-bottom:0}
+.report ul{margin:0;padding-left:20px}
+.report .r-foot{margin:28px 0 0;padding-top:10px;border-top:1px solid #ddd;color:#555;font-size:12px}
+@media (max-width:759px){.report{padding:22px 16px;font-size:13px}.report td,.report th{padding:6px 4px}}
+@media print{@page{margin:14mm}html,body,.app,#app,.report-page{background:#fff!important}.report-page{padding:0}.report{max-width:none;margin:0;padding:0;box-shadow:none;border-radius:0}.app.no-rail,.app{display:block}}
 .syn-top{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
 .syn-top .syn-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
 .syn-top .syn-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;align-self:stretch;max-width:none;margin:0;padding:32px 24px;border-radius:20px;background:var(--surface);box-shadow:var(--shadow)}
@@ -1643,11 +1760,13 @@ const ASSO = {
       <div class="spacer"></div>
       <button class="tab sync" id="syncBtn" data-act="sync">${icon('cloud')}<span></span><i class="st"></i></button>`;
   },
-  render(route) {
+  render(route, id) {
     useManifest(null);
     if (!assoDevice()) return viewSetup();
     if (!isAccueil()) return viewStand();
     // « produits » : ancienne adresse de l'onglet Configuration, gardée pour les favoris.
+    if (route === 'rapport') return viewReport(id);
+    document.title = 'Ardoise';
     ({ cartes: viewCards, synthese: viewSynthese, config: viewAssoProducts, produits: viewAssoProducts, bilan: viewBilan }[route] ?? viewStand)();
   },
   renderWalletList,
@@ -1659,6 +1778,7 @@ const ASSO = {
     assoCartDec: t => { cartDec(t.dataset.id); render(); },
     assoPay: () => payCardSheet(),
     assoPayDirect: () => payDirectSheet(),
+    assoCsv: t => isAccueil() && reportCsv(t.dataset.key),
     assoFree: () => directPayAllowed() && freeAmountSheet(),
     assoNewCard: () => isAccueil() && newCardSheet(),
     assoTopupFlow: () => isAccueil() && topupFlow(),
