@@ -9,9 +9,9 @@ set -euo pipefail
 PORT="${1:-8743}"
 IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)
 [[ -n "$IP" ]] || { echo "Pas d'adresse réseau trouvée : le Mac est-il connecté au wifi ?" >&2; exit 1; }
-URL="http://$IP:$PORT/index.html"
+URL="http://$IP:$PORT/"
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../public" # seul ce dossier est publié
 echo "Ardoise en local : $URL"
 echo "Ouvre la même adresse sur le téléphone (même wifi). Ctrl+C pour arrêter."
 (sleep 1 && open "$URL") &

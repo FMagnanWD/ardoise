@@ -301,6 +301,7 @@ details.more summary::-webkit-details-marker{display:none}
   .app{grid-template-columns:minmax(0,1fr)}
   .rail{position:fixed;top:auto;left:0;right:0;bottom:0;height:auto;flex-direction:row;justify-content:space-around;padding:6px 8px calc(6px + env(safe-area-inset-bottom));border:0;border-top:1px solid var(--sep);background:color-mix(in srgb,var(--surface) 86%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
   .logo,.rail .spacer{display:none}
+  .login img.logo{display:block} /* icône Jetonnette sur la connexion ; le « A » de la caisse reste caché */
   .tab{padding:6px 0}
   .pos,.pos.solo{display:block}
   .pos.has-client .clients,.pos:not(.has-client) .empty-state{display:none}
@@ -347,11 +348,17 @@ details.more summary::-webkit-details-marker{display:none}
 <div class="app"><nav class="rail"></nav><main id="app"></main></div>
 <dialog id="dlg"></dialog>
 <div id="toast"></div>
+<script src="demo.js?v=1"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="asso.js?v=16"></script>
+<script src="compte.js?v=4"></script>
 <script>
 // Synchronisation Supabase : renseigner l'URL du projet et la clé "anon" (voir README.md).
 // Laissés vides, l'application fonctionne en local uniquement, sur cet appareil.
+// Marque selon l'adresse : app.jetonnette.fr = Jetonnette (associations), ardoisebar.fr = Ardoise (bars).
+// Ailleurs (ardoisebar.pages.dev, local), rien ne change : Ardoise, puis Jetonnette une fois connecté en association.
+const HOST_MODE = { 'app.jetonnette.fr': 'asso', 'ardoisebar.fr': 'caisse', 'www.ardoisebar.fr': 'caisse' }[location.hostname] ?? null;
+
 const CONFIG = {
   url: 'https://khiikjnjqtmleamgizjn.supabase.co',
   anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtoaWlram5qcXRtbGVhbWdpempuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyOTM4NDcsImV4cCI6MjExMTg2OTg0N30.EtJ1P4OwxkXSO-JTq8DS32vbfLlV3k_NTcwfQAhpJnk',
@@ -585,6 +592,7 @@ async function setPassword(password) {
   const j = await r.json();
   if (!r.ok) throw new Error(PASSWORD_ERRORS[j.error_code] ?? j.msg ?? 'Échec du changement de mot de passe.');
   session.mustChange = false;
+  delete session.recovery;
   localStorage.setItem(SKEY, JSON.stringify(session));
 }
 
@@ -592,6 +600,7 @@ const checkNewPassword = (pw, confirm) =>
   pw.length < 8 ? 'Au moins 8 caractères.' : pw !== confirm ? 'Les deux mots de passe ne sont pas identiques.' : '';
 
 async function api(path, opts = {}, retry = true) {
+  if (DEMO) throw new Error('Démo : rien n’est envoyé.'); // la démo ne parle jamais au serveur
   await freshToken();
   const r = await fetch(`${CONFIG.url}/rest/v1/${path}`, {
     ...opts,
@@ -649,19 +658,22 @@ async function pull() {
 }
 
 async function syncNow() {
-  if (!CONFIG.url || !session || sync.busy) return;
+  if (!CONFIG.url || !session || sync.busy || DEMO) return;
   sync.busy = true; setSync('busy');
   let ok = false;
   try {
     await push();
     const changed = await pull();
+    await COMPTE.maybeRefresh();
     if (session.mode !== 'asso' && !db.products.length && !db.clients.length && !store.seeded) { db.products = seedProducts(); store.seeded = true; }
     store.db = db;
     localStorage.setItem(KEY, JSON.stringify(store));
     sync.error = ''; ok = true;
     if (changed) softRender();
   } catch (e) {
-    if (e.auth) { session = null; localStorage.removeItem(SKEY); render(); }
+    if (e.auth) { backToLogin(session?.mode === 'asso'); session = null; localStorage.removeItem(SKEY); render(); }
+    // 403 = écriture refusée par le serveur : l'abonnement est terminé.
+    else if (e.message.startsWith('403')) { await COMPTE.refresh(); render(); }
     sync.error = e.message;
   } finally {
     sync.busy = false;
@@ -679,12 +691,12 @@ function scheduleSync() {
 function setSync(state) {
   if (state) sync.state = state;
   const n = CONFIG.url && session ? pending().length : 0;
-  const s = !CONFIG.url ? 'local' : !session ? 'off' : sync.state === 'busy' || sync.state === 'error' || sync.state === 'offline' ? sync.state : n ? 'pending' : 'ok';
+  const s = DEMO ? 'demo' : !CONFIG.url ? 'local' : !session ? 'off' : sync.state === 'busy' || sync.state === 'error' || sync.state === 'offline' ? sync.state : n ? 'pending' : 'ok';
   const b = $('#syncBtn');
   b.className = 'tab sync s-' + s;
-  b.querySelector('span').textContent = { local: 'Local', off: 'Déconnecté', busy: 'Synchro…', error: 'Erreur', offline: 'Hors ligne', pending: 'En attente', ok: 'À jour' }[s];
+  b.querySelector('span').textContent = { demo: 'Démo', local: 'Local', off: 'Déconnecté', busy: 'Synchro…', error: 'Erreur', offline: 'Hors ligne', pending: 'En attente', ok: 'À jour' }[s];
   b.title = {
-    local: 'Mode local (sans synchronisation)', off: 'Non connecté', busy: 'Synchronisation…', error: 'Erreur de synchronisation',
+    demo: 'Démo : rien n’est envoyé', local: 'Mode local (sans synchronisation)', off: 'Non connecté', busy: 'Synchronisation…', error: 'Erreur de synchronisation',
     offline: 'Hors ligne : les données restent sur la tablette', pending: `${n} modification(s) à envoyer`, ok: 'Synchronisé',
   }[s];
 }
@@ -694,9 +706,14 @@ function softRender() {
   if (dlg.open || typing) needRender = true; else render();
 }
 
+// Après une déconnexion, un compte association retrouve la connexion Jetonnette, une caisse celle d'Ardoise.
+const backToLogin = wasAsso => { if (wasAsso && HOST_MODE !== 'asso') location.hash = '#/jetonnette'; };
+
 function logout() {
+  if (DEMO) return demoExit('associations/');
   if (pending().length && !confirm('Des modifications ne sont pas encore envoyées. Se déconnecter quand même ?')) return;
-  session = null; localStorage.removeItem(SKEY);
+  backToLogin(session?.mode === 'asso');
+  session = null; localStorage.removeItem(SKEY); COMPTE.forget();
   store = { db: emptyDb(), snap: {}, lastPull: null }; db = store.db;
   localStorage.setItem(KEY, JSON.stringify(store));
   dlg.close(); render(); setSync();
@@ -801,30 +818,52 @@ function render() {
   const keep = [...document.querySelectorAll('[data-keep]')].map(el => [el.dataset.keep, el.scrollTop]);
   const [, route = '', id] = location.hash.split('/');
   if (route === 'w') { $('.app').classList.add('no-rail'); return ASSO.viewWallet(id, location.hash.split('/')[3]); } // carte d'un participant : publique, sans session
-  const isLogin = (CONFIG.url && !session) || session?.mustChange;
+  if (session && route === 'jetonnette') return location.replace('#/'); // déjà connecté : l'accueil de l'app
+  const isLogin = (CONFIG.url && !session) || session?.mustChange || COMPTE.blocked();
   syncRail(session?.mode === 'asso' ? ASSO.railKey() : session?.mode);
   $('#caisseDot')?.classList.toggle('open', !!openService());
   const tab = route === 'c' ? '' : route === 'ticket' ? 'caisse' : route;
   document.querySelectorAll('.rail a.tab').forEach(a => a.classList.toggle('on', a.dataset.r === tab));
   $('.app').classList.toggle('no-rail', !!isLogin);
-  if (CONFIG.url && !session) { if (!ASSO.launchCard()) viewLogin(); } // icône d'un participant : sa carte
+  if (CONFIG.url && !session) { if (route === 'inscription' && HOST_MODE !== 'caisse') COMPTE.viewSignup(); else if (route === 'mot-de-passe') COMPTE.viewForgot(); else if (!ASSO.launchCard()) viewLogin(route === 'jetonnette' || HOST_MODE === 'asso'); } // icône d'un participant : sa carte
   else if (session?.mustChange) viewNewPassword();
+  else if (route === 'paiement') COMPTE.viewPaid(); // retour de la page de paiement Stripe
+  else if (COMPTE.blocked()) COMPTE.viewExpired();
   else if (session?.mode === 'asso') ASSO.render(route, id);
   else ({ c: () => viewPos(id), caisse: viewCaisse, ticket: () => viewReceipt(id), produits: viewProducts }[route] ?? (() => viewPos(null)))();
   for (const [k, top] of keep) { const el = $(`[data-keep="${k}"]`); if (el) el.scrollTop = top; }
 }
 
-function viewLogin() {
-  app.innerHTML = `<div class="login"><form id="fLogin"><div class="logo">A</div><h1>Ardoise</h1><p class="sub">Connecte-toi pour retrouver ta caisse sur tous tes appareils.</p>
+// Après connexion ou inscription.
+async function startSession() {
+  // Appareil neuf : on part des données du serveur plutôt que des produits par défaut.
+  if (!store.lastPull && !db.clients.length) { store = { db: emptyDb(), snap: {}, lastPull: null }; db = store.db; }
+  await COMPTE.refresh();
+  if (/^#\/(inscription|jetonnette)/.test(location.hash)) location.hash = '#/';
+  render(); syncNow(); COMPTE.remind();
+}
+
+// Deux connexions : Ardoise (la caisse, à « / ») et Jetonnette (les associations, à « #/jetonnette »,
+// ou à la racine de app.jetonnette.fr). Seule Jetonnette propose de créer un compte.
+function viewLogin(jetonnette) {
+  const head = jetonnette
+    ? '<img class="logo" src="jetonnette.svg" alt="" style="background:none"><h1>Jetonnette</h1><p class="sub">Connecte-toi pour retrouver l’espace de ton association.</p>'
+    : '<div class="logo">A</div><h1>Ardoise</h1><p class="sub">Connecte-toi pour retrouver ta caisse sur tous tes appareils.</p>';
+  app.innerHTML = `<div class="login"><form id="fLogin">${head}
     <label class="f">Identifiant<input name="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
     <label class="f">Mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
-    <p class="err" id="loginErr"></p><button class="btn primary xl">Se connecter</button>
-    <p class="sub" style="margin:16px 0 0;font-size:13px">Mot de passe oublié ? Demande à la personne qui a installé l’app de le réinitialiser.</p>${ASSO.savedCardLink()}</form></div>`;
+    <p class="err" id="loginErr">${esc(COMPTE.takeLinkError())}</p><button class="btn primary xl">Se connecter</button>
+    ${jetonnette ? '<a class="login-signup" href="#/mot-de-passe">Mot de passe oublié ?</a>'
+      : '<p class="sub" style="margin:16px 0 0;font-size:13px">Mot de passe oublié ? Demande à la personne qui a installé l’app de le réinitialiser.</p>'}
+    ${jetonnette ? '<a class="login-signup" href="#/inscription">Créer un compte</a><a class="login-signup" href="#/demo">Voir la démo</a><a class="login-legal" href="associations/mentions-legales.html">Mentions légales</a>' : HOST_MODE ? '' : '<a class="login-signup" href="#/jetonnette">Tu es une association ? Connexion Jetonnette</a>'}${ASSO.savedCardLink()}</form></div>`;
 }
 
 function viewNewPassword() {
-  app.innerHTML = `<div class="login"><form id="fNewPw"><div class="logo">A</div><h1>Choisis ton mot de passe</h1>
-    <p class="sub">Tu t’es connecté avec un mot de passe provisoire. Choisis le tien : personne d’autre ne le connaîtra. Garde-le bien, il n’y a pas de récupération par e-mail.</p>
+  const byMail = !session.email?.endsWith('@' + LOGIN_DOMAIN);
+  const intro = session.recovery ? 'Tu as demandé un nouveau mot de passe. Choisis-le : personne d’autre ne le connaîtra.'
+    : `Tu t’es connecté avec un mot de passe provisoire. Choisis le tien : personne d’autre ne le connaîtra.${byMail ? '' : ' Garde-le bien, il n’y a pas de récupération par e-mail.'}`;
+  app.innerHTML = `<div class="login"><form id="fNewPw">${session.mode === 'asso' ? '<img class="logo" src="jetonnette.svg" alt="" style="background:none">' : '<div class="logo">A</div>'}<h1>Choisis ton mot de passe</h1>
+    <p class="sub">${intro}</p>
     <input type="text" name="username" value="${esc(loginName(session.email))}" autocomplete="username" hidden>
     <label class="f">Nouveau mot de passe<input name="pw" type="password" autocomplete="new-password" minlength="8" required></label>
     <label class="f">Confirmer<input name="confirm" type="password" autocomplete="new-password" minlength="8" required></label>
@@ -1060,8 +1099,9 @@ function syncSheet() {
   if (!session) return;
   sheet({
     title: 'Synchronisation',
-    body: `<div class="sumlist"><div class="sum"><span>Compte</span><b>${esc(loginName(session.email))}</b></div><div class="sum"><span>État</span><b>${esc($('#syncBtn').title)}</b></div></div>
+    body: `<div class="sumlist"><div class="sum"><span>Compte</span><b>${esc(loginName(session.email))}</b></div>${COMPTE.accountRows()}<div class="sum"><span>État</span><b>${esc($('#syncBtn').title)}</b></div></div>
       ${sync.error ? `<p class="hint">${esc(sync.error)}</p>` : ''}
+      ${COMPTE.accountButton()}
       <button type="button" class="btn wide" id="pwBtn" style="margin-bottom:8px">Changer le mot de passe</button>
       <button type="button" class="btn ghost-danger wide" id="logoutBtn">Se déconnecter</button>`,
     ok: pending().length ? 'Envoyer maintenant' : 'Synchroniser',
@@ -1069,6 +1109,7 @@ function syncSheet() {
   });
   $('#logoutBtn').onclick = logout;
   $('#pwBtn').onclick = passwordSheet;
+  COMPTE.bindActions(dlg); // « Choisir une formule », « Mes factures »
 }
 
 function passwordSheet() {
@@ -1226,7 +1267,7 @@ const actions = {
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]');
   if (!t || t.disabled || dlg.contains(t)) return;
-  (actions[t.dataset.act] ?? ASSO.actions[t.dataset.act])?.(t);
+  (actions[t.dataset.act] ?? ASSO.actions[t.dataset.act] ?? COMPTE.actions[t.dataset.act])?.(t);
 });
 
 app.addEventListener('input', e => {
@@ -1260,10 +1301,20 @@ app.addEventListener('submit', async e => {
   if (e.target.id === 'fLogin') {
     try {
       await auth('password', { email: loginEmail(fd.get('email')), password: fd.get('password') });
-      // Appareil neuf : on part des données du serveur plutôt que des produits par défaut.
-      if (!store.lastPull && !db.clients.length) { store = { db: emptyDb(), snap: {}, lastPull: null }; db = store.db; }
-      render(); syncNow();
+      await startSession();
     } catch (err) { $('#loginErr').textContent = err.auth ? 'Identifiant ou mot de passe incorrect.' : 'Connexion impossible (réseau ?).'; }
+  }
+  if (e.target.id === 'fForgot') {
+    const btn = e.target.querySelector('button.primary');
+    btn.disabled = true;
+    await COMPTE.sendReset(fd, msg => { $('#forgotErr').textContent = msg; });
+    btn.disabled = false;
+  }
+  if (e.target.id === 'fSignup') {
+    const btn = e.target.querySelector('button.primary');
+    btn.disabled = true;
+    await COMPTE.signup(fd, msg => { $('#signupErr').textContent = msg; });
+    btn.disabled = false;
   }
   if (e.target.id === 'fNewPw') {
     const err = checkNewPassword(fd.get('pw'), fd.get('confirm'));
@@ -1345,7 +1396,8 @@ addEventListener('online', syncNow);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
 setInterval(syncNow, 30000);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
-render(); setSync(); syncNow();
+// Lien reçu par e-mail (mot de passe oublié, inscription confirmée) : on s'en occupe avant le premier écran.
+(COMPTE.authFromUrl() ?? Promise.resolve()).then(() => { render(); setSync(); syncNow().then(() => session && COMPTE.remind()); });
 </script>
 </body>
 </html>

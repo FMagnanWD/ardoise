@@ -6,7 +6,7 @@ workers_dev = false
 [triggers]
 crons = ["0 6 */3 * *"]
 
-# Clé publique de l'app (la même que dans index.html) : elle ne voit aucune donnée, les règles RLS l'en empêchent.
+# Clé publique de l'app (la même que dans public/index.html) : elle ne voit aucune donnée, les règles RLS l'en empêchent.
 [vars]
 SUPABASE_URL = "https://khiikjnjqtmleamgizjn.supabase.co"
 SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtoaWlram5qcXRtbGVhbWdpempuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyOTM4NDcsImV4cCI6MjExMTg2OTg0N30.EtJ1P4OwxkXSO-JTq8DS32vbfLlV3k_NTcwfQAhpJnk"

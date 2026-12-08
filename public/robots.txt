@@ -1,0 +1,21 @@
+# Ardoise. Tout le site public peut être exploré, y compris par les moteurs et agents IA.
+# L'application (la page racine) n'a rien à indexer derrière sa connexion, mais elle reste ouverte.
+
+User-agent: *
+Allow: /
+
+# Moteurs de recherche des assistants IA et agents qui lisent une page à la demande
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: MistralAI-User
+Allow: /
+
+Sitemap: https://ardoisebar.pages.dev/sitemap.xml

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Jetonnette</title>
+  <defs>
+    <!-- Les deux encoches du ticket, découpées pour laisser voir le fond -->
+    <mask id="ticket">
+      <rect x="72" y="160" width="368" height="192" rx="18" fill="#fff"/>
+      <circle cx="72" cy="256" r="26" fill="#000"/>
+      <circle cx="440" cy="256" r="26" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#5e5ce6"/>
+  <g transform="rotate(-12 256 256) translate(256 256) scale(1.12 1.18) translate(-256 -256)">
+    <rect x="80" y="176" width="368" height="192" rx="18" fill="#3f3dc4" mask="url(#ticket)" transform="translate(8 16)"/>
+    <g mask="url(#ticket)">
+      <rect x="72" y="160" width="368" height="192" fill="#ffd60a"/>
+      <!-- Pointillés de détachement -->
+      <path d="M190 176v160" stroke="#c9a300" stroke-width="7" stroke-dasharray="14 11" stroke-linecap="round"/>
+      <!-- Le jeton, côté souche -->
+      <circle cx="137" cy="256" r="30" fill="none" stroke="#0b0b0f" stroke-width="10"/>
+      <circle cx="137" cy="256" r="12" fill="#0b0b0f"/>
+      <!-- Le QR, côté carte -->
+      <g fill="#0b0b0f">
+        <rect x="236" y="196" width="48" height="48" rx="8"/>
+        <rect x="356" y="196" width="48" height="48" rx="8"/>
+        <rect x="236" y="268" width="48" height="48" rx="8"/>
+        <rect x="296" y="196" width="16" height="16" rx="3"/>
+        <rect x="320" y="220" width="16" height="16" rx="3"/>
+        <rect x="296" y="244" width="16" height="16" rx="3"/>
+        <rect x="320" y="268" width="16" height="16" rx="3"/>
+        <rect x="344" y="256" width="16" height="16" rx="3"/>
+        <rect x="376" y="268" width="28" height="16" rx="3"/>
+        <rect x="296" y="300" width="16" height="16" rx="3"/>
+        <rect x="344" y="300" width="16" height="16" rx="3"/>
+        <rect x="376" y="300" width="28" height="16" rx="3"/>
+      </g>
+      <g fill="#ffd60a">
+        <rect x="248" y="208" width="24" height="24" rx="4"/>
+        <rect x="368" y="208" width="24" height="24" rx="4"/>
+        <rect x="248" y="280" width="24" height="24" rx="4"/>
+      </g>
+      <g fill="#0b0b0f">
+        <rect x="254" y="214" width="12" height="12" rx="2"/>
+        <rect x="374" y="214" width="12" height="12" rx="2"/>
+        <rect x="254" y="286" width="12" height="12" rx="2"/>
+      </g>
+    </g>
+  </g>
+</svg>

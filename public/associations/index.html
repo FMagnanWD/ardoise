@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cashless pour association : tickets de buvette | Jetonnette</title>
+<meta name="description" content="Remplace les tickets et jetons de buvette par une carte QR prépayée sur téléphone. Sans matériel, même sans réseau, bilan en PDF. Essai gratuit 30 jours.">
+<link rel="canonical" href="https://ardoisebar.pages.dev/associations/">
+<link rel="alternate" type="text/markdown" href="https://ardoisebar.pages.dev/associations/index.md" title="Version texte pour les agents">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="theme-color" content="#f2f2f7">
+<meta name="color-scheme" content="light">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:site_name" content="Jetonnette">
+<meta property="og:title" content="Les tickets de buvette, sur le téléphone des participants">
+<meta property="og:description" content="Carte QR prépayée pour les buvettes et stands d'association : rechargée à l'accueil, débitée aux stands, gardée pour la prochaine fête. Sans matériel, même sans réseau.">
+<meta property="og:url" content="https://ardoisebar.pages.dev/associations/">
+<meta property="og:image" content="https://ardoisebar.pages.dev/associations/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Une bande de tickets de buvette jaunes qui se termine en carte QR sur un téléphone.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/jetonnette.svg" type="image/svg+xml">
+<link rel="icon" href="/jetonnette-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/jetonnette-192.png">
+<link rel="preload" href="fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://ardoisebar.pages.dev/associations/#site",
+      "name": "Jetonnette",
+      "url": "https://ardoisebar.pages.dev/associations/",
+      "inLanguage": "fr-FR"
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://ardoisebar.pages.dev/associations/#page",
+      "url": "https://ardoisebar.pages.dev/associations/",
+      "name": "Cashless pour association : tickets de buvette sur téléphone",
+      "description": "Carte QR prépayée pour les buvettes et stands d'association, sans terminal ni bracelet, utilisable sans réseau.",
+      "inLanguage": "fr-FR",
+      "isPartOf": { "@id": "https://ardoisebar.pages.dev/associations/#site" },
+      "about": { "@id": "https://ardoisebar.pages.dev/associations/#app" },
+      "dateModified": "2026-12-07"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://ardoisebar.pages.dev/associations/#app",
+      "name": "Jetonnette",
+      "alternateName": "Ardoise Associations",
+      "image": "https://ardoisebar.pages.dev/jetonnette-512.png",
+      "applicationCategory": "BusinessApplication",
+      "applicationSubCategory": "Caisse et paiement cashless pour associations",
+      "operatingSystem": "Web (iPhone, Android, tablette, ordinateur)",
+      "inLanguage": "fr-FR",
+      "url": "https://ardoisebar.pages.dev/associations/",
+      "description": "Application web installable qui remplace les tickets de buvette par une carte QR prépayée : recharge à l'accueil, débit aux stands, solde conservé d'un événement à l'autre, fonctionnement hors ligne, bilan de soirée en PDF et CSV.",
+      "featureList": [
+        "Carte QR prépayée sur le téléphone du participant, avec code à 4 chiffres de secours",
+        "Plusieurs stands en même temps sur les téléphones et tablettes des bénévoles",
+        "Ventes possibles sans réseau, synchronisées au retour de la connexion",
+        "Solde conservé d'un événement à l'autre, remboursement possible",
+        "Encaissement en espèces ou CB sans carte pour un loto ou une entrée",
+        "Bilan de soirée et d'événement en PDF et en CSV",
+        "Bilan de saison pour l'assemblée générale : par événement, comparaison avec la saison précédente, soldes des cartes",
+        "Logo de l'association sur le QR des participants"
+      ],
+      "offers": [
+        { "@type": "Offer", "name": "Essai gratuit", "price": "0", "priceCurrency": "EUR", "description": "30 jours, sans carte bancaire." },
+        { "@type": "Offer", "name": "Pass événement", "price": "25.00", "priceCurrency": "EUR", "description": "7 jours d'accès complet, préparation comprise, déduit de la saison prise dans l'année." },
+        { "@type": "Offer", "name": "Saison", "price": "99.00", "priceCurrency": "EUR", "description": "Un an, événements illimités." }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://ardoisebar.pages.dev/associations/#questions",
+      "mainEntity": [
+        { "@type": "Question", "name": "Et si le wifi de la salle tombe ?", "acceptedAnswer": { "@type": "Answer", "text": "Les stands continuent de vendre. Chaque débit est enregistré sur l'appareil du bénévole et se synchronise dès que le réseau revient. Un plafond réglable limite jusqu'où un solde peut descendre pendant une coupure." } },
+        { "@type": "Question", "name": "Faut-il acheter du matériel ?", "acceptedAnswer": { "@type": "Answer", "text": "Non. Les téléphones et tablettes des bénévoles suffisent : ils scannent le QR avec leur appareil photo. Les participants n'installent rien, leur carte est une page web ; sans téléphone, le code à 4 chiffres de la carte suffit pour payer." } },
+        { "@type": "Question", "name": "Que devient l'argent qui reste sur les cartes ?", "acceptedAnswer": { "@type": "Answer", "text": "Il reste sur la carte pour le prochain événement de l'association. Si l'association le permet, l'accueil peut aussi rembourser le solde en espèces." } },
+        { "@type": "Question", "name": "Comment le trésorier fait-il ses comptes ?", "acceptedAnswer": { "@type": "Answer", "text": "Chaque recharge, vente et remboursement est enregistré et rien ne s'efface : une erreur se corrige par une annulation visible. Le bilan d'une soirée ou d'un événement s'exporte en PDF ou en CSV, avec les espèces à compter par poste. Pour l'assemblée générale, le bilan de saison rassemble l'année par événement, la compare à la saison précédente et donne les soldes restant sur les cartes." } },
+        { "@type": "Question", "name": "Et si un participant perd son téléphone ?", "acceptedAnswer": { "@type": "Answer", "text": "L'accueil bloque la carte depuis sa liste et transfère le solde sur une nouvelle carte. Le code à 4 chiffres de la carte permet aussi de payer sans montrer le QR." } },
+        { "@type": "Question", "name": "Peut-on encaisser sans carte, pour un loto ou une entrée ?", "acceptedAnswer": { "@type": "Answer", "text": "Oui. Pour un événement qui l'autorise, les stands encaissent aussi en espèces ou en CB sans carte, avec un montant libre. Ces ventes comptent dans le bilan, et une vente peut être annulée et remboursée depuis le stand." } },
+        { "@type": "Question", "name": "Peut-on mettre le logo de l'association ?", "acceptedAnswer": { "@type": "Answer", "text": "Oui. Le nom et le logo de l'association s'affichent sur la carte des participants et au centre de leur QR, et servent d'icône à la carte ajoutée à l'écran d'accueil. Chaque événement peut avoir sa propre carte de produits et ses dates, avec un bilan par soirée ou par événement." } },
+        { "@type": "Question", "name": "Combien ça coûte ?", "acceptedAnswer": { "@type": "Answer", "text": "30 jours d'essai gratuit sans carte bancaire, puis un pass événement à 25 € pour 7 jours d'accès complet, déduit de la saison si l'association la prend dans l'année, ou la saison à 99 € par an pour des événements illimités. Aucune commission sur les ventes." } }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+@font-face{font-family:"Archivo";src:url(fonts/archivo-wdth.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+:root{
+  --ground:#f2f2f7;--surface:#fff;--fill:#e9e9f0;--ink:#0b0b0f;--ink-2:#45454d;--ink-3:#6c6c74;
+  --accent:#5e5ce6;--accent-ink:#3f3dc4;--accent-soft:rgba(94,92,230,.12);
+  --ticket:#ffd60a;--ticket-edge:#d9b400;--ticket-ink:#4d3f00;
+  --ok:#187a42;--warn-bg:#fff1dc;--warn:#9a4a00;
+  --display:"Archivo",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --text:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  --r-lg:26px;--r-md:18px;--gut:clamp(20px,5vw,72px);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scrollbar-color:#c7c7d1 var(--ground);-webkit-text-size-adjust:100%}
+/* Rien ne doit faire défiler la page à l'horizontale (tickets inclinés, ticket qui s'envole). */
+html,body{overflow-x:hidden}
+@supports (overflow:clip){html,body{overflow-x:clip}}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 17px/1.55 var(--text);caret-color:var(--accent);-webkit-font-smoothing:antialiased}
+::selection{background:var(--accent);color:#fff}
+a{color:var(--accent-ink);text-underline-offset:.2em;text-decoration-thickness:.08em}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.02em}
+p{margin:0}
+.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:-999px;top:8px;background:var(--ink);color:#fff;padding:10px 14px;border-radius:10px;z-index:9}
+.skip:focus{left:8px}
+.wrap{max-width:1296px;margin:0 auto;padding:0 var(--gut)}
+
+/* En-tête */
+.top{display:flex;align-items:center;gap:12px;padding:22px 0}
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font:800 20px/1 var(--display);font-stretch:105%}
+.mono{width:38px;height:38px;display:block}
+.brand small{font:600 15px var(--text);color:var(--ink-3);letter-spacing:0}
+.top nav{margin-left:auto;display:flex;align-items:center;gap:6px}
+.top nav a{color:var(--ink-2);text-decoration:none;font-weight:600;font-size:15px;padding:8px 12px;border-radius:10px}
+.top nav a:hover{background:var(--fill)}
+.top nav .login{color:var(--accent-ink)}
+
+/* Boutons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 26px;border-radius:16px;font:700 17px/1.1 var(--text);text-decoration:none;transition:transform .12s,background .15s}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent);color:#fff;box-shadow:0 8px 20px -10px rgba(63,61,196,.8)}
+.btn.primary:hover{background:var(--accent-ink)}
+.btn.quiet{color:var(--ink);background:var(--surface)}
+.btn.quiet:hover{background:var(--fill)}
+
+/* Ouverture : tickets → carte */
+.hero{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr);gap:clamp(24px,4vw,56px);align-items:center;padding:clamp(16px,4vw,48px) 0 28px}
+.hero h1{font-size:clamp(42px,5vw,72px);line-height:.96;font-weight:800;font-stretch:108%;letter-spacing:-.03em}
+.hero .lead{margin:22px 0 30px;font-size:clamp(18px,1.6vw,21px);line-height:1.5;color:var(--ink-2);max-width:34em}
+.ctas{display:flex;flex-wrap:wrap;gap:10px}
+.fine{margin-top:14px;font-size:14.5px;color:var(--ink-3)}
+.stage{position:relative;height:clamp(420px,46vw,600px)}
+.strip{position:absolute;right:calc(2% + 70px);top:18%;display:flex;transform:rotate(-5deg);transform-origin:right center}
+.tk{position:relative;width:clamp(88px,8.6vw,118px);aspect-ratio:1;background:var(--ticket);color:var(--ticket-ink);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:10px;font:800 clamp(15px,1.35vw,18px)/1 var(--display);font-stretch:72%;text-transform:uppercase;letter-spacing:.02em;
+  -webkit-mask:radial-gradient(circle 6px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 6px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat;
+          mask:radial-gradient(circle 6px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 6px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}
+.tk+.tk{border-left:2px dashed var(--ticket-edge)}
+.tk small{font:700 11px/1 var(--display);font-stretch:80%;letter-spacing:.08em}
+.tk.torn{opacity:0;transform:translate(280px,30px) rotate(16deg);transition:transform .7s cubic-bezier(.16,1,.3,1),opacity .55s ease-out}
+.phone{position:absolute;right:2%;top:0;z-index:1;width:clamp(230px,21vw,290px);aspect-ratio:290/590;border-radius:44px;background:var(--ink);padding:11px;box-shadow:0 40px 80px -30px rgba(20,20,60,.45)}
+.screen{height:100%;border-radius:34px;background:var(--surface);padding:30px 22px 22px;text-align:center;display:flex;flex-direction:column;align-items:center}
+.org{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;color:var(--ink-2)}
+.org i{width:26px;height:26px;border-radius:8px;background:#c0392b;color:#fff;display:grid;place-items:center;font:800 12px/1 var(--display);font-style:normal}
+.who{margin-top:16px;font-size:13px;color:var(--ink-3)}
+.bal{font:800 clamp(34px,3.2vw,42px)/1 var(--display);font-stretch:96%;margin:4px 0 16px}
+.bal.bump{animation:bump .5s cubic-bezier(.16,1,.3,1)}
+@keyframes bump{40%{transform:scale(1.08);color:var(--ok)}}
+.qr{width:82%;color:var(--ink);background:#fff;border-radius:14px;outline:1.5px solid var(--fill)}
+.qr svg{display:block;width:100%;height:auto}
+.code{margin-top:12px;font:800 22px/1 var(--display);font-stretch:80%;letter-spacing:.28em}
+.recent{margin-top:auto;width:100%;display:grid;gap:5px;text-align:left;font-size:12.5px}
+.recent div{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:9px;background:var(--ground);color:var(--ink-2)}
+.recent span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recent b{font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+.mock-note{position:absolute;right:2%;bottom:-6px;font-size:12.5px;color:var(--ink-3)}
+
+/* Questions du bureau, rangée d'ouverture */
+.asks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0 0;padding:0;list-style:none}
+.asks a{display:block;height:100%;padding:18px 20px;border-radius:var(--r-md);background:var(--surface);color:var(--ink);text-decoration:none;transition:background .15s}
+.asks a:hover{background:#fafaff}
+.asks b{display:block;font:800 18px/1.2 var(--display);font-stretch:96%}
+.asks span{display:block;margin-top:6px;font-size:14.5px;line-height:1.45;color:var(--ink-3)}
+
+/* Sections */
+section{padding:clamp(72px,9vw,128px) 0 0}
+.sec-head{max-width:760px;margin-bottom:clamp(28px,4vw,48px)}
+.sec-head h2{font-size:clamp(34px,4.2vw,56px);line-height:1;font-weight:800;font-stretch:104%}
+.sec-head p{margin-top:14px;font-size:19px;color:var(--ink-2)}
+
+/* La soirée, heure par heure */
+.night{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(16px,2vw,28px)}
+.night::before{content:"";position:absolute;left:0;right:0;top:15px;border-top:2px dashed #c9c9d4}
+.stop{position:relative;padding-top:46px}
+.stop time{position:absolute;top:0;left:0;display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:99px;background:var(--ink);color:#fff;font:800 15px/1 var(--display);font-stretch:85%;letter-spacing:.04em}
+.stop:nth-child(2) time{background:var(--accent)}
+.stop:nth-child(4) time{background:var(--ticket);color:var(--ticket-ink)}
+.stop h3{font-size:24px;line-height:1.1;font-weight:800;font-stretch:98%}
+.stop p{margin-top:8px;color:var(--ink-2);font-size:16px}
+.mini{margin-top:18px;border-radius:var(--r-md);background:var(--surface);padding:16px;box-shadow:0 1px 0 rgba(0,0,0,.04)}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.keys span{display:grid;place-items:center;height:40px;border-radius:10px;background:var(--fill);font:700 15px var(--text)}
+.keys span.on{background:var(--accent);color:#fff}
+.mini .row{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:var(--ink-3);margin-bottom:10px}
+.mini .row b{font:800 22px/1 var(--display);color:var(--ink)}
+.paid{border-radius:14px;background:var(--ok);color:#fff;text-align:center;padding:22px 10px}
+.paid svg{width:34px;height:34px}
+.paid b{display:block;font:800 24px/1.1 var(--display);margin-top:4px}
+.paid small{display:block;margin-top:4px;font-size:13px}
+.lines{display:grid;gap:6px;font-size:14px}
+.lines div{display:flex;justify-content:space-between;padding:8px 10px;border-radius:10px;background:var(--ground)}
+.lines div b{font-variant-numeric:tabular-nums}
+.lines .tot{background:var(--accent-soft);color:var(--accent-ink);font-weight:700}
+.back{display:flex;align-items:center;gap:12px}
+.back .bal{margin:0;font-size:30px}
+.back p{margin:0;font-size:13.5px;color:var(--ink-3);line-height:1.4}
+
+/* Questions détaillées */
+.faq{display:grid;gap:10px}
+.faq details{border-radius:var(--r-lg);background:var(--surface);scroll-margin-top:20px}
+.faq summary{list-style:none;display:flex;align-items:center;gap:16px;padding:22px 26px;cursor:pointer;border-radius:var(--r-lg)}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary h3{font-size:clamp(20px,2vw,25px);line-height:1.15;font-weight:800;font-stretch:98%}
+.faq summary .pm{margin-left:auto;flex:none;width:34px;height:34px;border-radius:10px;background:var(--fill);display:grid;place-items:center;transition:transform .25s cubic-bezier(.16,1,.3,1),background .15s}
+.faq summary .pm svg{width:16px;height:16px}
+.faq details[open] .pm{transform:rotate(45deg);background:var(--accent-soft);color:var(--accent-ink)}
+.faq summary:hover .pm{background:var(--accent-soft)}
+.ans{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(20px,3vw,40px);align-items:start;padding:0 26px 26px}
+.ans p{color:var(--ink-2);max-width:62ch}
+.ans p+p{margin-top:10px}
+.ans .mini{margin-top:0;background:var(--ground)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;background:var(--warn-bg);color:var(--warn);font-size:12.5px;font-weight:700;margin-bottom:10px}
+.pill svg{width:14px;height:14px}
+.cardlist{display:grid;gap:6px}
+.cardlist div{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--surface);font-size:14px}
+.cardlist div b{font-variant-numeric:tabular-nums;margin-left:auto}
+.cardlist .blocked{color:var(--ink-3)}
+.cardlist .blocked span{text-decoration:line-through}
+.tag{font-size:11.5px;font-weight:700;padding:3px 7px;border-radius:7px;background:var(--fill);color:var(--ink-2)}
+
+/* Comparatif */
+.compare{width:100%;min-width:680px;border-collapse:separate;border-spacing:0;background:var(--surface);border-radius:var(--r-lg);overflow:hidden;font-size:16px}
+.compare th,.compare td{padding:16px 20px;text-align:left;vertical-align:top;border-bottom:1px solid #ececf2}
+.compare thead th{font:800 17px/1.2 var(--display);font-stretch:96%;background:var(--surface)}
+.compare thead th.us{background:var(--accent);color:#fff}
+.compare td.us{background:#f6f6ff;font-weight:600}
+.compare tbody th{font-weight:700;color:var(--ink-3);font-size:14.5px;width:18%}
+.compare tr:last-child>*{border-bottom:0}
+.scroll-x{overflow-x:auto;border-radius:var(--r-lg)}
+.swipe{display:none;margin-top:10px;font-size:14px;color:var(--ink-3)}
+
+/* Tarifs */
+.plans{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;align-items:stretch}
+.plan{display:flex;flex-direction:column;padding:28px;border-radius:var(--r-lg);background:var(--surface)}
+.plan h3{font-size:24px;font-weight:800}
+.plan .price{margin:14px 0 4px;font:800 48px/1 var(--display);font-stretch:92%}
+.plan .price small{font:600 17px var(--text);color:var(--ink-3)}
+.plan p{color:var(--ink-2)}
+.plan ul{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:8px;font-size:15.5px}
+.plan li{display:flex;gap:8px}
+.plan li svg{flex:none;width:18px;height:18px;margin-top:3px;color:var(--ok)}
+.plan .btn{margin-top:auto}
+.plan .sp{flex:1;min-height:22px}
+.plan.trial{background:var(--ink);color:#fff}
+.plan.trial p,.plan.trial .price small{color:#c9c9d4}
+.plan.trial li svg{color:var(--ticket)}
+.nocom{margin-top:16px;color:var(--ink-3);font-size:15px}
+
+/* Fin de page */
+.close{margin-top:clamp(72px,9vw,128px);padding:clamp(40px,6vw,72px);border-radius:32px;background:var(--accent);color:#fff;display:grid;grid-template-columns:1fr auto;gap:28px;align-items:center;position:relative;overflow:hidden}
+.close h2{font-size:clamp(32px,4vw,54px);line-height:1;font-weight:800;font-stretch:106%}
+.close p{margin-top:12px;color:#fff;font-size:18px}
+.close .btn{background:#fff;color:var(--accent-ink)}
+.close .btn:hover{background:#efeeff}
+.close .stub{position:absolute;right:-30px;top:-34px;transform:rotate(14deg);opacity:.95}
+footer{padding:48px 0 calc(40px + env(safe-area-inset-bottom));color:var(--ink-3);font-size:14.5px;display:flex;flex-wrap:wrap;gap:8px 22px}
+footer a{color:var(--ink-2)}
+
+@media (max-width:1060px){
+  .asks{grid-template-columns:1fr 1fr}
+  .night{grid-template-columns:1fr 1fr;row-gap:40px}
+  .night::before{display:none}
+  .plans{grid-template-columns:1fr}
+}
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr}
+  .stage{height:auto;min-height:0;display:grid;grid-template-columns:1fr;justify-items:center;padding:10px 0 34px;overflow:hidden}
+  @supports (overflow:clip){.stage{overflow:visible;overflow-x:clip}}
+  .strip{position:relative;right:auto;top:auto;margin:0 0 -8px;transform:rotate(-4deg);z-index:2}
+  .phone{position:relative;right:auto;width:250px}
+  .mock-note{right:0;left:0;text-align:center;bottom:4px}
+  .ans{grid-template-columns:1fr}
+  .ans .mini{max-width:340px}
+  .close{grid-template-columns:1fr}
+  .close .stub{display:none}
+}
+@media (max-width:560px){
+  .top nav a:not(.login){display:none}
+  .swipe{display:block}
+  .hero h1{font-size:clamp(30px,10.4vw,44px)}
+  .brand small{display:none}
+  .top nav .login{white-space:nowrap}
+  .asks{grid-template-columns:1fr}
+  .night{grid-template-columns:1fr}
+  .tk{width:76px}
+  .faq summary{padding:18px 18px}
+  .ans{padding:0 18px 20px}
+  .btn{width:100%}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<div class="wrap">
+<header class="top">
+  <a class="brand" href="/associations/" aria-label="Jetonnette, accueil"><img class="mono" src="/jetonnette.svg" alt="" width="38" height="38">Jetonnette <small>pour les associations</small></a>
+  <nav aria-label="Navigation principale">
+    <a href="#soiree">Comment ça marche</a>
+    <a href="#questions">Questions</a>
+    <a href="#tarifs">Tarifs</a>
+    <a class="login" href="/#/jetonnette">Se connecter</a>
+  </nav>
+</header>
+
+<main id="contenu">
+<div class="hero">
+  <div>
+    <h1>Les tickets de buvette, sur le téléphone des participants.</h1>
+    <p class="lead">Une carte QR rechargée à l’accueil, débitée aux stands par les bénévoles, et gardée pour la prochaine fête. Sans terminal ni bracelet à louer, même quand le réseau de la salle tombe.</p>
+    <div class="ctas">
+      <a class="btn primary" href="/#/inscription">Essayer 30 jours gratuitement</a>
+      <a class="btn quiet" href="/#/demo">Voir la démo</a>
+    </div>
+    <p class="fine">Sans carte bancaire · Pass événement 25 € · Saison 99 €/an · Sans commission</p>
+  </div>
+  <div class="stage" aria-label="Illustration : des tickets de buvette deviennent une carte QR">
+    <div class="strip" id="strip" aria-hidden="true">
+      <div class="tk">Boisson<small>N° 0412</small></div>
+      <div class="tk">Crêpe<small>N° 0413</small></div>
+      <div class="tk">Boisson<small>N° 0414</small></div>
+      <div class="tk">Grillade<small>N° 0415</small></div>
+    </div>
+    <div class="phone" role="img" aria-label="Carte QR de Léa au Comité des fêtes, solde 10 euros, code 4821">
+      <div class="screen">
+        <div class="org"><i>CF</i>Comité des fêtes</div>
+        <p class="who">Carte de Léa · solde</p>
+        <p class="bal num" id="bal">10,00 €</p>
+        <div class="qr"><svg viewBox="-2 -2 33 33" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h7v1h-7zM12 0h1v1h-1zM15 0h1v1h-1zM18 0h2v1h-2zM22 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM10 1h1v1h-1zM14 1h2v1h-2zM17 1h2v1h-2zM20 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM9 2h1v1h-1zM12 2h1v1h-1zM16 2h2v1h-2zM19 2h2v1h-2zM22 2h1v1h-1zM24 2h3v1h-3zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM10 3h1v1h-1zM14 3h2v1h-2zM18 3h2v1h-2zM22 3h1v1h-1zM24 3h3v1h-3zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM10 4h2v1h-2zM14 4h3v1h-3zM22 4h1v1h-1zM24 4h3v1h-3zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h2v1h-2zM12 5h6v1h-6zM19 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h7v1h-7zM11 7h1v1h-1zM14 7h5v1h-5zM0 8h1v1h-1zM3 8h1v1h-1zM5 8h2v1h-2zM8 8h1v1h-1zM10 8h1v1h-1zM12 8h5v1h-5zM18 8h1v1h-1zM21 8h1v1h-1zM23 8h1v1h-1zM0 9h2v1h-2zM4 9h2v1h-2zM10 9h3v1h-3zM16 9h1v1h-1zM20 9h3v1h-3zM25 9h1v1h-1zM28 9h1v1h-1zM3 10h1v1h-1zM6 10h1v1h-1zM8 10h2v1h-2zM16 10h2v1h-2zM19 10h2v1h-2zM22 10h2v1h-2zM25 10h3v1h-3zM0 11h2v1h-2zM3 11h2v1h-2zM7 11h1v1h-1zM9 11h1v1h-1zM13 11h1v1h-1zM19 11h2v1h-2zM23 11h2v1h-2zM26 11h2v1h-2zM3 12h1v1h-1zM5 12h2v1h-2zM8 12h1v1h-1zM13 12h1v1h-1zM16 12h2v1h-2zM21 12h2v1h-2zM25 12h1v1h-1zM27 12h2v1h-2zM1 13h3v1h-3zM8 13h2v1h-2zM13 13h1v1h-1zM17 13h1v1h-1zM19 13h2v1h-2zM0 14h1v1h-1zM4 14h3v1h-3zM10 14h1v1h-1zM13 14h2v1h-2zM17 14h1v1h-1zM22 14h7v1h-7zM0 15h1v1h-1zM2 15h2v1h-2zM5 15h1v1h-1zM9 15h3v1h-3zM13 15h1v1h-1zM16 15h2v1h-2zM20 15h1v1h-1zM22 15h1v1h-1zM25 15h1v1h-1zM27 15h1v1h-1zM2 16h1v1h-1zM5 16h3v1h-3zM9 16h2v1h-2zM12 16h1v1h-1zM15 16h1v1h-1zM17 16h1v1h-1zM20 16h2v1h-2zM27 16h1v1h-1zM1 17h1v1h-1zM4 17h1v1h-1zM7 17h2v1h-2zM10 17h2v1h-2zM13 17h1v1h-1zM16 17h1v1h-1zM20 17h4v1h-4zM25 17h1v1h-1zM28 17h1v1h-1zM0 18h1v1h-1zM3 18h1v1h-1zM6 18h4v1h-4zM13 18h2v1h-2zM20 18h3v1h-3zM27 18h2v1h-2zM2 19h3v1h-3zM7 19h1v1h-1zM9 19h2v1h-2zM14 19h1v1h-1zM16 19h4v1h-4zM22 19h2v1h-2zM27 19h2v1h-2zM0 20h1v1h-1zM2 20h3v1h-3zM6 20h3v1h-3zM11 20h3v1h-3zM20 20h5v1h-5zM26 20h1v1h-1zM8 21h2v1h-2zM16 21h3v1h-3zM20 21h1v1h-1zM24 21h1v1h-1zM26 21h3v1h-3zM0 22h7v1h-7zM9 22h2v1h-2zM16 22h2v1h-2zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM27 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h2v1h-2zM12 23h2v1h-2zM20 23h1v1h-1zM24 23h5v1h-5zM0 24h1v1h-1zM2 24h3v1h-3zM6 24h1v1h-1zM9 24h1v1h-1zM11 24h1v1h-1zM14 24h1v1h-1zM17 24h2v1h-2zM20 24h5v1h-5zM0 25h1v1h-1zM2 25h3v1h-3zM6 25h1v1h-1zM8 25h2v1h-2zM12 25h2v1h-2zM19 25h1v1h-1zM22 25h1v1h-1zM24 25h4v1h-4zM0 26h1v1h-1zM2 26h3v1h-3zM6 26h1v1h-1zM11 26h4v1h-4zM24 26h3v1h-3zM28 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h3v1h-3zM14 27h2v1h-2zM17 27h5v1h-5zM27 27h1v1h-1zM0 28h7v1h-7zM8 28h4v1h-4zM13 28h1v1h-1zM17 28h1v1h-1zM20 28h1v1h-1zM22 28h1v1h-1zM24 28h2v1h-2zM27 28h1v1h-1z"/></svg></div>
+        <p class="code">4821</p>
+        <div class="recent"><div><span>Boisson · Buvette</span><b>−2,50 €</b></div><div><span>Crêpe · Crêpes</span><b>−2,50 €</b></div><div><span>Grillade · Grill</span><b>−5,00 €</b></div><div><span>Recharge · Accueil</span><b>+20,00 €</b></div></div>
+      </div>
+    </div>
+    <p class="mock-note">Exemple fictif. Le QR ouvre cette page.</p>
+  </div>
+</div>
+
+<ul class="asks" aria-label="Les questions qu'on nous pose d'abord">
+  <li><a href="#q-reseau"><b>Et si le wifi tombe ?</b><span>Les stands continuent de vendre, tout se synchronise au retour du réseau.</span></a></li>
+  <li><a href="#q-materiel"><b>Quel matériel ?</b><span>Aucun : les téléphones et tablettes des bénévoles suffisent.</span></a></li>
+  <li><a href="#q-solde"><b>Et l’argent qui reste ?</b><span>Il reste sur la carte pour la prochaine fête, ou se rembourse.</span></a></li>
+  <li><a href="#q-tresorier"><b>Et le trésorier ?</b><span>Le bilan de la soirée sort en PDF ou en tableur.</span></a></li>
+</ul>
+
+<section id="soiree" aria-labelledby="soiree-t">
+  <div class="sec-head">
+    <h2 id="soiree-t">Une soirée avec Jetonnette</h2>
+    <p>De l’ouverture des portes au mois suivant, ce que font les bénévoles et ce que voient les participants. Les montants sont des exemples.</p>
+  </div>
+  <ol class="night" style="list-style:none;margin:0;padding:0">
+    <li class="stop">
+      <time>19 h</time>
+      <h3>À l’accueil, on recharge</h3>
+      <p>Le participant paie en espèces ou en CB. Le bénévole crée sa carte ou scanne celle qu’il a déjà, tape le montant, et la carte est créditée.</p>
+      <div class="mini" aria-hidden="true">
+        <div class="row"><span>Carte 4821</span><b class="num">20,00 €</b></div>
+        <div class="keys"><span>5 €</span><span>10 €</span><span class="on">20 €</span><span>50 €</span></div>
+      </div>
+    </li>
+    <li class="stop">
+      <time>21 h</time>
+      <h3>Aux stands, on scanne</h3>
+      <p>Le bénévole touche les produits, scanne le QR et l’écran répond en grand, lisible de loin : payé, ou refusé avec ce qu’il manque.</p>
+      <div class="mini" aria-hidden="true">
+        <div class="paid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><b class="num">Payé 4,50 €</b><small>Reste 15,50 € · carte 4821</small></div>
+      </div>
+    </li>
+    <li class="stop">
+      <time>Minuit</time>
+      <h3>À la fermeture, on compte</h3>
+      <p>Le bilan donne les recharges, les ventes par stand et les espèces à compter par poste. Il s’imprime en PDF ou s’ouvre dans un tableur.</p>
+      <div class="mini" aria-hidden="true">
+        <div class="lines">
+          <div><span>Buvette</span><b>968,00 €</b></div>
+          <div><span>Grillades</span><b>421,50 €</b></div>
+          <div class="tot"><span>Espèces à compter</span><b>1 085,00 €</b></div>
+        </div>
+      </div>
+    </li>
+    <li class="stop">
+      <time>Le mois suivant</time>
+      <h3>À la fête suivante, le solde est là</h3>
+      <p>Rien à rendre en fin de soirée : le participant retrouve son solde sur sa carte, installée comme une appli sur son téléphone.</p>
+      <div class="mini back" aria-hidden="true">
+        <span class="bal num">7,00 €</span><p>Comité des fêtes<br>carte de Léa · 4821</p>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<section id="questions" aria-labelledby="questions-t">
+  <div class="sec-head">
+    <h2 id="questions-t">Les questions du bureau</h2>
+    <p>Celles qu’un président, un trésorier ou un bénévole pose avant de laisser tomber les tickets papier.</p>
+  </div>
+  <div class="faq">
+    <details id="q-reseau" open>
+      <summary><h3>Et si le wifi de la salle tombe ?</h3><span class="pm" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+      <div class="ans">
+        <div><p>Les stands continuent de vendre. Chaque débit est enregistré sur l’appareil du bénévole et se synchronise dès que le réseau revient : rien ne se perd.</p>
+        <p>Pendant la coupure, un stand ne voit pas les achats faits aux autres stands. Un plafond, réglé par l’association, limite jusqu’où un solde peut descendre ; l’écart éventuel apparaît dans le bilan, dans « Cartes à régulariser ».</p></div>
+        <div class="mini" aria-hidden="true"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.8"/></svg>Hors ligne · solde à confirmer</span>
+          <div class="paid"><b class="num">Payé 3,00 €</b><small>Reste 9,50 € · carte 2317</small></div></div>
+      </div>
+    </details>
+    <details id="q-materiel">
+      <summary><h3>Faut-il acheter du matériel ?</h3><span class="pm" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+      <div class="ans">
+        <div><p>Non. Les téléphones et tablettes des bénévoles suffisent : ils scannent le QR avec leur appareil photo, depuis le navigateur. Chacun choisit son poste, Accueil ou un stand, avec un seul identifiant pour toute l’association.</p>
+        <p>Les participants n’installent rien et ne créent pas de compte : leur carte est une page web, qu’ils peuvent ajouter à l’écran d’accueil. Pour ceux qui n’ont pas de téléphone, il suffit de noter le code à 4 chiffres de la carte : le stand le tape pour débiter.</p></div>
+        <div class="mini" aria-hidden="true"><div class="cardlist"><div><span class="tag">Accueil</span>Tablette de Marie</div><div><span class="tag">Stand</span>Buvette · téléphone de Paul</div><div><span class="tag">Stand</span>Crêpes · téléphone de Inès</div></div></div>
+      </div>
+    </details>
+    <details id="q-solde">
+      <summary><h3>Que devient l’argent qui reste sur les cartes ?</h3><span class="pm" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+      <div class="ans">
+        <div><p>Il reste sur la carte, pour le prochain événement de l’association : pas de tickets à racheter ni à rendre en fin de soirée. Le participant voit son solde et ses derniers achats en ouvrant sa carte.</p>
+        <p>Si l’association le permet, l’accueil peut aussi rembourser le solde en espèces. Le remboursement apparaît dans le bilan.</p></div>
+        <div class="mini back" aria-hidden="true"><span class="bal num">7,00 €</span><p>Derniers achats<br>Crêpe 2,50 € · Boisson 2,50 €</p></div>
+      </div>
+    </details>
+    <details id="q-tresorier">
+      <summary><h3>Comment le trésorier fait-il ses comptes ?</h3><span class="pm" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+      <div class="ans">
+        <div><p>Chaque recharge, vente et remboursement est enregistré, avec l’heure et le poste. Rien ne s’efface : une erreur se corrige par une annulation qui reste visible.</p>
+        <p>Le bilan d’une soirée, ou de tout un événement sur plusieurs jours, s’exporte en PDF pour l’assemblée générale ou en CSV pour le tableur : ventes par stand et par produit, encaissé par moyen de paiement, espèces à compter par poste.</p>
+        <p>Pour l’assemblée générale, le <b>bilan de saison</b> rassemble toute l’année : chiffres par événement, comparaison avec la saison d’avant, et soldes encore sur les cartes, c’est-à-dire ce que l’association doit à ses membres.</p></div>
+        <div class="mini" aria-hidden="true"><div class="lines"><div><span>Rechargé</span><b>1 840,00 €</b></div><div><span>Vendu aux stands</span><b>1 512,50 €</b></div><div><span>Remboursé</span><b>35,00 €</b></div><div class="tot"><span>Encaissé</span><b>1 805,00 €</b></div></div></div>
+      </div>
+    </details>
+    <details id="q-perte">
+      <summary><h3>Et si un participant perd son téléphone ?</h3><span class="pm" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+      <div class="ans">
+        <div><p>L’accueil retrouve la carte par son nom ou son code, la bloque, et transfère le solde sur une nouvelle carte. L’ancienne ne peut plus payer.</p></div>
+        <div class="mini" aria-hidden="true"><div class="cardlist"><div class="blocked"><span>Léa · 4821</span><b>0,00 €</b></div><div><span>Léa · 5096</span><span class="tag">Nouvelle</span><b>7,00 €</b></div></div></div>
+      </div>
+    </details>
+    <details id="q-sans-carte">
+      <summary><h3>Peut-on encaisser sans carte, pour un loto ou une entrée ?</h3><span class="pm" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+      <div class="ans">
+        <div><p>Oui. Pour un événement qui l’autorise, les stands encaissent aussi en espèces ou en CB, sans carte, avec un montant libre pour une entrée ou une grille de loto. Ces ventes comptent dans le bilan.</p>
+        <p>Une vente sans carte s’annule depuis le stand, pour rembourser quelqu’un plus tard dans la soirée.</p></div>
+        <div class="mini" aria-hidden="true"><div class="lines"><div><span>2× Grille de loto · Espèces</span><b>10,00 €</b></div><div><span>Entrée · CB</span><b>5,00 €</b></div></div></div>
+      </div>
+    </details>
+    <details id="q-logo">
+      <summary><h3>Peut-on mettre le logo de l’association ?</h3><span class="pm" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+      <div class="ans">
+        <div><p>Oui. Le nom et le logo de l’association s’affichent sur la carte des participants et au centre de leur QR. Une carte ajoutée à l’écran d’accueil porte le logo comme icône.</p>
+        <p>Chaque événement (fête de village, kermesse, loto, marché de Noël) peut aussi avoir sa propre carte de produits et ses dates, et le bilan se fait par soirée ou par événement.</p></div>
+        <div class="mini back" aria-hidden="true"><span class="org"><i>CF</i>Comité des fêtes</span></div>
+      </div>
+    </details>
+    <details id="q-prix">
+      <summary><h3>Combien ça coûte ?</h3><span class="pm" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+      <div class="ans">
+        <div><p>30 jours d’essai gratuit, sans carte bancaire. Ensuite, un pass événement à 25 € pour 7 jours d’accès complet, préparation comprise, ou la saison à 99 € par an pour des événements illimités. Le pass déjà payé est déduit de la saison si l’association la prend dans l’année. Aucune commission sur les ventes ni sur les recharges.</p>
+        <p>À la fin de l’accès, les données de l’association restent conservées et téléchargeables, et les participants voient toujours le solde de leur carte.</p></div>
+        <div class="mini" aria-hidden="true"><div class="lines"><div><span>Pass événement</span><b>25,00 €</b></div><div><span>Saison</span><b>99,00 € / an</b></div></div></div>
+      </div>
+    </details>
+  </div>
+</section>
+
+<section id="comparer" aria-labelledby="comparer-t">
+  <div class="sec-head">
+    <h2 id="comparer-t">Tickets papier, bracelets ou Jetonnette</h2>
+    <p>Les trois façons courantes de tenir une buvette d’association.</p>
+  </div>
+  <div class="scroll-x">
+  <table class="compare">
+    <thead><tr><th scope="col"><span class="sr">Critère</span></th><th scope="col">Tickets ou jetons papier</th><th scope="col">Bracelets cashless</th><th scope="col" class="us">Jetonnette</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Matériel</th><td>Tickets à imprimer ou jetons à acheter</td><td>Bracelets et lecteurs, souvent loués</td><td class="us">Les téléphones et tablettes des bénévoles</td></tr>
+      <tr><th scope="row">Coût</th><td>Impression à chaque fête</td><td>Location et frais d’installation, parfois une commission</td><td class="us">25 € l’événement ou 99 € la saison, sans commission</td></tr>
+      <tr><th scope="row">Fin de soirée</th><td>Tickets restants à rendre ou perdus</td><td>Solde à rembourser selon le prestataire</td><td class="us">Solde gardé pour la fête suivante</td></tr>
+      <tr><th scope="row">Comptes</th><td>Comptage à la main</td><td>Rapport du prestataire</td><td class="us">Bilan PDF et CSV, espèces à compter par poste</td></tr>
+      <tr><th scope="row">Pour le participant</th><td>Des tickets dans la poche</td><td>Un bracelet à porter</td><td class="us">Une carte QR sur son téléphone, ou un code à 4 chiffres</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="swipe" aria-hidden="true">Fais glisser le tableau pour voir les trois colonnes.</p>
+</section>
+
+<section id="tarifs" aria-labelledby="tarifs-t">
+  <div class="sec-head">
+    <h2 id="tarifs-t">Tarifs</h2>
+    <p>Un prix fixe, pensé pour une petite association. Aucune commission sur les ventes.</p>
+  </div>
+  <div class="plans">
+    <div class="plan trial">
+      <h3>Essai gratuit</h3>
+      <p class="price num">0 € <small>pendant 30 jours</small></p>
+      <p>Tout est compris, sans carte bancaire.</p>
+      <ul><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Cartes, stands et bilans illimités</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Assez pour préparer et tenir une première fête</li></ul>
+      <span class="sp"></span>
+      <a class="btn primary" href="/#/inscription">Commencer l’essai</a>
+    </div>
+    <div class="plan">
+      <h3>Pass événement</h3>
+      <p class="price num">25 € <small>une fois</small></p>
+      <p>Pour l’association qui fait une ou deux fêtes par an.</p>
+      <ul><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>7 jours d’accès complet</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Préparation, soirée et bilan compris</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Déduit de la saison si l’association la prend dans l’année</li></ul>
+      <span class="sp"></span>
+      <a class="btn quiet" href="/#/inscription">Commencer par l’essai</a>
+    </div>
+    <div class="plan">
+      <h3>Saison</h3>
+      <p class="price num">99 € <small>par an</small></p>
+      <p>Pour le comité des fêtes, l’APE ou le club qui enchaîne les événements.</p>
+      <ul><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Événements illimités pendant un an</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Bilan de saison prêt pour l’assemblée générale</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Logo de l’association sur les cartes</li></ul>
+      <span class="sp"></span>
+      <a class="btn quiet" href="/#/inscription">Commencer par l’essai</a>
+    </div>
+  </div>
+  <p class="nocom">Les paiements de la buvette restent ceux de l’association : Jetonnette ne touche pas à l’argent.</p>
+</section>
+
+<div class="close">
+  <div>
+    <h2>La prochaine fête, sans un ticket.</h2>
+    <p>Crée le compte de l’association, ajoute tes produits, et fais un essai avec les bénévoles avant le jour J.</p>
+  </div>
+  <a class="btn" href="/#/inscription">Essayer 30 jours gratuitement</a>
+  <div class="tk stub" aria-hidden="true">Boisson<small>N° 0417</small></div>
+</div>
+</main>
+
+<footer>
+  <span>© 2026 Jetonnette, un outil Ardoise</span>
+  <a href="/#/jetonnette">Se connecter</a>
+  <a href="/associations/index.md">Version texte</a>
+  <a href="#questions">Questions</a>
+  <a href="#tarifs">Tarifs</a>
+  <a href="/associations/mentions-legales.html">Mentions légales</a>
+</footer>
+</div>
+
+<script>
+// Les tickets se détachent un à un et créditent la carte. Sans JavaScript ou avec moins
+// d'animations, la page montre directement l'état final (10,00 €).
+(() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const strip = document.getElementById('strip'), bal = document.getElementById('bal');
+  if (!strip || !bal) return;
+  const tickets = [...strip.children].slice(0, 1);
+  const eur = c => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+  let cents = 750;
+  bal.textContent = eur(cents);
+  const tear = () => tickets.forEach((t, i) => setTimeout(() => {
+    t.classList.add('torn');
+    setTimeout(() => {
+      cents += 250;
+      bal.textContent = eur(cents);
+      bal.classList.remove('bump'); void bal.offsetWidth; bal.classList.add('bump');
+    }, 380);
+  }, 500 + i * 650));
+  const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); tear(); } }, { threshold: .6 });
+  io.observe(strip.parentElement);
+})();
+// Un lien vers une question l'ouvre.
+const openHash = () => { const d = /^#q-[a-z-]+$/.test(location.hash) && document.querySelector('details' + location.hash); if (d) d.open = true; };
+addEventListener('hashchange', openHash); if (location.hash.startsWith('#q-')) openHash();
+</script>
+</body>
+</html>

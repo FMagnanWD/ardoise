@@ -1,0 +1,11 @@
+# En-têtes Cloudflare Pages.
+/associations/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+  Access-Control-Allow-Origin: *
+
+/associations/index.md
+  Content-Type: text/markdown; charset=utf-8
+  Link: <https://ardoisebar.pages.dev/associations/>; rel="canonical"
+
+/llms.txt
+  Content-Type: text/plain; charset=utf-8

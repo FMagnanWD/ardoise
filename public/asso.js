@@ -200,7 +200,8 @@ function issueWalletWithTopup(name, amount, method, standName) {
 // Gardés dans asso_settings comme les stands, et servis à la page publique du participant par asso_card.
 // Le logo est réduit à 160 px avant d'être enregistré : il reste léger à synchroniser.
 const assoBrand = () => assoSettings().brand ?? {};
-const brandMark = brand => (brand?.logo ? `<img class="logo brand-logo" src="${esc(brand.logo)}" alt="${esc(brand.name || 'Logo')}">` : '<div class="logo">A</div>');
+// Logo de l'association, sinon l'icône Jetonnette.
+const brandMark = brand => `<img class="logo brand-logo" src="${esc(brand?.logo || 'jetonnette.svg')}" alt="${esc(brand?.logo ? brand.name || 'Logo' : 'Jetonnette')}">`;
 
 // Avec un logo, le QR passe en correction « H » (30 % du code reconstituable) et le logo, posé au
 // centre sur fond blanc, n'en couvre qu'environ 6 % : le QR reste lisible par tous les lecteurs.
@@ -375,6 +376,7 @@ function setPoste(role, stand) {
 
 // Vérifie le mot de passe du compte connecté. true / false, ou null si le réseau manque.
 async function checkPassword(password) {
+  if (DEMO) return true; // démo : n'importe quel mot de passe
   try { await auth('password', { email: session.email, password }); return true; }
   catch (e) { return e.auth ? false : null; }
 }
@@ -610,7 +612,7 @@ function viewBilan() {
   const held = sum(liveWallets(), w => Math.max(0, walletBalance(w.id)));
   const negatives = db.asso_wallets.map(w => ({ w, balance: walletBalance(w.id) })).filter(x => x.balance < 0).sort((a, c) => a.balance - c.balance);
   const signed = c => (c < 0 ? '−' : '') + eur(Math.abs(c));
-  app.innerHTML = `<div class="page"><div class="page-head"><h1>Bilan</h1><div class="head-tools">${exportBtn(day)}${dayNav(day)}</div></div>
+  app.innerHTML = `<div class="page"><div class="page-head"><h1>Bilan</h1><div class="head-tools">${seasonBtn()}${exportBtn(day)}${dayNav(day)}</div></div>
     <div class="kpis"><div class="kpi"><span>Rechargé</span><b>${eur(b.topped)}</b></div>
       <div class="kpi"><span>Payé par carte aux stands</span><b>${eur(b.spent)}</b></div>
       ${b.direct ? `<div class="kpi"><span>Vendu sans carte</span><b>${eur(b.direct)}</b></div>` : ''}
@@ -767,7 +769,7 @@ function viewSynthese() {
   const idx = soireeIndex(), prev = [...idx.keys()].sort().findLast(d => d < day);
   const s = synthese(day), m = s.money, ev = eventOfDay(day);
   const empty = !s.count && !m.topped && !m.refunded;
-  app.innerHTML = `<div class="page syn"><div class="page-head"><h1>Synthèse</h1><div class="head-tools">${exportBtn(day)}${dayNav(day)}</div></div>
+  app.innerHTML = `<div class="page syn"><div class="page-head"><h1>Synthèse</h1><div class="head-tools">${seasonBtn()}${exportBtn(day)}${dayNav(day)}</div></div>
     ${synScope('soiree')}
     ${ev ? `<button class="chip-btn syn-evlink" data-act="assoShowEvent" data-id="${ev.id}">${esc(ev.name)} · voir tout l’événement ${icon('chev')}</button>` : ''}
     <div class="syn-top">${calendar(day, idx)}
@@ -786,7 +788,7 @@ function viewEventSynthese() {
   const rows = events.map(e => ({ e, s: synthese(d => e.start <= d && d <= e.end) }));
   const max = Math.max(0, ...rows.map(r => r.s.total));
   const s = rows.find(r => r.e === sel)?.s;
-  app.innerHTML = `<div class="page syn"><div class="page-head"><h1>Synthèse</h1>${sel ? `<div class="head-tools"><span class="syn-evhead">${esc(sel.name)} · ${eventDates(sel)}</span>${exportBtn('ev:' + sel.id)}</div>` : ''}</div>
+  app.innerHTML = `<div class="page syn"><div class="page-head"><h1>Synthèse</h1><div class="head-tools">${sel ? `<span class="syn-evhead">${esc(sel.name)} · ${eventDates(sel)}</span>${exportBtn('ev:' + sel.id)}` : ''}${seasonBtn()}</div></div>
     ${synScope('event')}
     ${!events.length ? emptyCard('Aucun événement', 'Crée un événement (Noël, loto, fête…) dans l’onglet Configuration : ses chiffres se retrouvent ici, comparés aux autres.',
       `<a class="btn" href="#/config">${ICON_CONFIG}Aller à la Configuration</a>`) : `
@@ -808,7 +810,19 @@ function viewEventSynthese() {
 // fenêtre d'impression du navigateur (« Enregistrer en PDF »), qui marche partout sans bibliothèque.
 // Mêmes calculs que la Synthèse et le Bilan : les mouvements annulés ne comptent pas.
 
+// Bilan de saison, pour l'assemblée générale : #/rapport/saison:<du>:<au> (soirées, bornes incluses).
+const yearDate = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const shiftYear = (d, n) => String(+d.slice(0, 4) + n) + d.slice(4);
+
 function reportScope(key) {
+  const season = key?.match(/^saison:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/);
+  if (season && season[1] <= season[2]) {
+    const [, from, to] = season;
+    const title = from.endsWith('-09-01') && to === `${+from.slice(0, 4) + 1}-08-31` ? `Saison ${from.slice(0, 4)}-${to.slice(0, 4)}`
+      : from.endsWith('-01-01') && to === `${from.slice(0, 4)}-12-31` ? `Année ${from.slice(0, 4)}` : 'Période';
+    return { key, title, sub: `Du ${yearDate(from)} au ${yearDate(to)}`, file: `Saison ${from} ${to}`,
+      filter: d => from <= d && d <= to, multiDay: true, season: { from, to } };
+  }
   if (key?.startsWith('ev:')) {
     const e = assoEvents().find(x => x.id === key.slice(3));
     return e && { key, title: e.name, sub: e.start === e.end ? dayLabel(e.start) : `Du ${dayLabel(e.start).toLowerCase()} au ${dayLabel(e.end).toLowerCase()}`,
@@ -848,6 +862,7 @@ function viewReport(key) {
         row(['Encaissé net (recharges + ventes sans carte − remboursements)', signedEur(m.cashed)], 'b'),
         row(['Nombre de ventes', s.count]), row(['Panier moyen', eur(s.basket)]),
       ])}
+      ${sc.season ? seasonSections(sc.season, s) : ''}
 
       <h2>Encaissé par moyen de paiement</h2>
       ${m.byMethod.length ? table(['Moyen', 'Encaissé', 'Remboursé', 'Net'], m.byMethod.map(r => row([esc(r.method), eur(r.in), r.out ? '−' + eur(r.out) : '—', signedEur(r.net)])),
@@ -857,22 +872,97 @@ function viewReport(key) {
       <h2>Ventes par stand</h2>
       ${s.byStand.length ? table(['Stand', 'Ventes', 'Montant', 'Part'], s.byStand.map(r => row([esc(r.name), r.count, eur(r.total), pct(r.total)]))) : '<p>Aucune vente.</p>'}
 
-      ${sc.multiDay && s.byDay.length ? `<h2>Ventes par jour</h2>${table(['Jour', 'Ventes', 'Montant'], s.byDay.map(r => row([esc(r.name), r.count, eur(r.total)])))}` : ''}
+      ${sc.multiDay && !sc.season && s.byDay.length ? `<h2>Ventes par jour</h2>${table(['Jour', 'Ventes', 'Montant'], s.byDay.map(r => row([esc(r.name), r.count, eur(r.total)])))}` : ''}
 
       <h2>Produits vendus</h2>
       ${s.products.length ? table(['Produit', 'Quantité', 'Montant', 'Part'], s.products.map(r => row([esc(r.name), r.qty, eur(r.total), pct(r.total)])),
         row(['Total', sum(s.products, r => r.qty), eur(s.total), s.total ? '100 %' : '—'])) : '<p>Aucune vente.</p>'}
 
-      ${s.hours.length ? `<h2>Ventes par heure${sc.multiDay ? ' (toutes soirées)' : ''}</h2>${table(['Heure', 'Ventes', 'Montant'], s.hours.filter(b => b.count).map(b => row([`${hourLabel(b.h)} – ${hourLabel(b.h + 1)}`, b.count, eur(b.total)])))}` : ''}
+      ${s.hours.length && !sc.season ? `<h2>Ventes par heure${sc.multiDay ? ' (toutes soirées)' : ''}</h2>${table(['Heure', 'Ventes', 'Montant'], s.hours.filter(b => b.count).map(b => row([`${hourLabel(b.h)} – ${hourLabel(b.h + 1)}`, b.count, eur(b.total)])))}` : ''}
 
       ${m.transferred || m.voidedCount || m.offlineCount ? `<h2>À savoir</h2><ul>
         ${m.transferred ? `<li>${eur(m.transferred)} transférés entre cartes (cartes perdues), hors recettes.</li>` : ''}
         ${m.voidedCount ? `<li>${plural(m.voidedCount, 'mouvement annulé')}, exclus des chiffres.</li>` : ''}
         ${m.offlineCount ? `<li>${plural(m.offlineCount, 'vente faite')} hors ligne.</li>` : ''}</ul>` : ''}`}
-      <p class="r-foot">Solde détenu par les participants sur l’ensemble des cartes, au moment de l’édition : ${eur(sum(liveWallets(), w => Math.max(0, walletBalance(w.id))))}.</p>
+      ${sc.season ? '' : `<p class="r-foot">Solde détenu par les participants sur l’ensemble des cartes, au moment de l’édition : ${eur(sum(liveWallets(), w => Math.max(0, walletBalance(w.id))))}.</p>`}
     </article>
   </div>`;
 }
+
+// Solde d'une carte à une date : mêmes règles que walletBalance (annulations exclues), arrêté à « at ».
+const walletBalanceAt = (walletId, at) => sum(walletMoves(walletId).filter(m => !m.voided && m.at <= at), effect);
+
+// Sections du bilan de saison : par événement, cartes et soldes en fin de période, comparaison avec
+// la saison d'avant (mêmes dates, un an plus tôt).
+function seasonSections({ from, to }, s) {
+  const row = (cells, cls = '') => `<tr${cls ? ` class="${cls}"` : ''}>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+  const table = (head, rows, foot) => `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table>`;
+  const pct = c => (s.total ? Math.round(c / s.total * 100) + ' %' : '—');
+  const inSeason = d => from <= d && d <= to;
+  const events = assoEvents().filter(e => e.start <= to && e.end >= from).sort((a, b) => a.start.localeCompare(b.start));
+  const evRows = events.map(e => ({ e, s: synthese(d => inSeason(d) && e.start <= d && d <= e.end) }));
+  const outside = synthese(d => inSeason(d) && !eventOfDay(d));
+  const nights = [...soireeIndex().keys()].filter(inSeason).length;
+  const end = new Date(to + 'T06:00').getTime() + 864e5; // fin de la dernière soirée de la période
+  const startAt = new Date(from + 'T06:00').getTime();
+  const used = new Set(db.asso_moves.filter(m => m.walletId && inSeason(soiree(m.at))).map(m => m.walletId));
+  const created = db.asso_wallets.filter(w => w.createdAt >= startAt && w.createdAt < end).length;
+  const balances = db.asso_wallets.filter(w => (w.createdAt ?? 0) < end).map(w => walletBalanceAt(w.id, end));
+  const held = sum(balances.filter(b => b > 0), b => b), owed = sum(balances.filter(b => b < 0), b => -b);
+  const prevFrom = shiftYear(from, -1), prevTo = shiftYear(to, -1);
+  const prev = synthese(d => prevFrom <= d && d <= prevTo);
+  const delta = (now, before) => (before ? `${now >= before ? '+' : '−'}${Math.round(Math.abs(now - before) / before * 100)} %` : '—');
+  return `
+      <h2>Par événement</h2>
+      ${evRows.length || outside.count ? table(['Événement', 'Dates', 'Ventes', 'Montant', 'Part'], [
+        ...evRows.map(({ e, s: r }) => row([esc(e.name), e.start === e.end ? evDate(e.start, { year: 'numeric' }) : `${evDate(e.start)} – ${evDate(e.end, { year: 'numeric' })}`, r.count, eur(r.total), pct(r.total)])),
+        ...(outside.count ? [row(['Hors événement', '', outside.count, eur(outside.total), pct(outside.total)])] : []),
+      ], row(['Total', `${nights} soirée${nights > 1 ? 's' : ''}`, s.count, eur(s.total), s.total ? '100 %' : '—'])) : '<p>Aucun événement sur cette période.</p>'}
+
+      <h2>Cartes des participants</h2>
+      ${table(['', ''], [
+        row(['Cartes utilisées sur la période', used.size]),
+        row(['Nouvelles cartes créées', created]),
+        row([`Soldes détenus par les participants au ${yearDate(to)}`, eur(held)], 'b'),
+        ...(owed ? [row(['Cartes passées sous zéro (à régulariser)', '−' + eur(owed)])] : []),
+      ])}
+      <p class="r-note">Les soldes détenus sont de l’argent déjà encaissé par l’association et pas encore consommé : il reste dû aux participants, qui le dépenseront à un prochain événement ou se le feront rembourser.</p>
+
+      ${prev.count || prev.money.topped ? `<h2>Comparaison avec la saison précédente</h2>
+      <p class="r-sub">Du ${yearDate(prevFrom)} au ${yearDate(prevTo)}</p>
+      ${table(['', 'Saison précédente', 'Cette saison', 'Évolution'], [
+        row(['Ventes aux stands', eur(prev.total), eur(s.total), delta(s.total, prev.total)]),
+        row(['Encaissé net', signedEur(prev.money.cashed), signedEur(s.money.cashed), delta(s.money.cashed, prev.money.cashed)]),
+        row(['Nombre de ventes', prev.count, s.count, delta(s.count, prev.count)]),
+        row(['Panier moyen', eur(prev.basket), eur(s.basket), delta(s.basket, prev.basket)]),
+      ])}` : ''}`;
+}
+
+// Choix de la période : saison sportive (septembre → août), année civile, ou dates libres.
+function seasonSheet() {
+  const t = soiree(Date.now()), y = +t.slice(0, 4), sy = +t.slice(5, 7) >= 9 ? y : y - 1;
+  const presets = [
+    [`Saison ${sy}-${sy + 1}`, `${sy}-09-01`, `${sy + 1}-08-31`],
+    [`Saison ${sy - 1}-${sy}`, `${sy - 1}-09-01`, `${sy}-08-31`],
+    [`Année ${y}`, `${y}-01-01`, `${y}-12-31`],
+    [`Année ${y - 1}`, `${y - 1}-01-01`, `${y - 1}-12-31`],
+  ];
+  const f = sheet({
+    title: 'Bilan de saison',
+    body: `<p class="hint">Un document à présenter à l’assemblée générale : chiffres de la période, détail par événement, soldes des cartes et comparaison avec la saison d’avant.</p>
+      <div class="postes">${presets.map(([label, from, to]) => `<button type="button" class="poste" data-from="${from}" data-to="${to}"><b>${label}</b><span>Du ${yearDate(from)} au ${yearDate(to)}</span></button>`).join('')}</div>
+      <p class="hint" style="margin-top:14px">Ou d’autres dates :</p>
+      <div class="asso-dates"><label class="f">Du<input type="date" name="from" value="${presets[0][1]}"></label><label class="f">Au<input type="date" name="to" value="${presets[0][2]}"></label></div>`,
+    ok: 'Voir ces dates',
+    onOk: fd => {
+      const from = fd.get('from'), to = fd.get('to');
+      if (!from || !to || from > to) return false;
+      setTimeout(() => { location.hash = `#/rapport/saison:${from}:${to}`; });
+    },
+  });
+  f.querySelectorAll('[data-from]').forEach(b => b.onclick = () => { dlg.close(); location.hash = `#/rapport/saison:${b.dataset.from}:${b.dataset.to}`; });
+}
+const seasonBtn = () => `<button class="btn sm" data-act="assoSeason">${icon('receipt')}Bilan de saison</button>`;
 
 // CSV pour tableur : une ligne par article vendu et par recharge ou remboursement. Point-virgule et
 // virgule décimale (Excel en français), BOM pour les accents.
@@ -1386,6 +1476,7 @@ function cacheCard(token, entry) {
 }
 
 async function fetchCard(token) {
+  if (DEMO) return demoCard(token);
   const r = await fetch(`${CONFIG.url}/rest/v1/rpc/asso_card`, {
     method: 'POST',
     headers: { apikey: CONFIG.anonKey, Authorization: 'Bearer ' + CONFIG.anonKey, 'Content-Type': 'application/json' },
@@ -1393,6 +1484,16 @@ async function fetchCard(token) {
   });
   if (!r.ok) throw Object.assign(new Error(`${r.status}`), { server: true });
   return r.json(); // null : carte pas (encore) sur le serveur
+}
+
+// Démo : la carte du participant se calcule ici, comme asso_card le fait côté serveur.
+function demoCard(token) {
+  const w = db.asso_wallets.find(x => x.token === token);
+  if (!w) return null;
+  const brand = assoBrand();
+  const recent = walletMoves(w.id).filter(m => !m.voided && m.method !== TRANSFER).slice(-5).reverse()
+    .map(m => ({ type: m.type, amount: effect(m), at: m.at, items: m.lines ? m.lines.map(l => (l.qty > 1 ? l.qty + '× ' : '') + l.label).join(', ') : null }));
+  return { name: w.name, code: w.code, blocked: !!w.blocked, org: { name: brand.name ?? null, logo: brand.logo ?? null }, balance: walletBalance(w.id), recent };
 }
 
 const signedEur = c => (c < 0 ? '−' : '') + eur(Math.abs(c));
@@ -1504,11 +1605,14 @@ function logoIcon(logo) {
   return iconCache.get(logo);
 }
 
+// Le mode associatif s'appelle Jetonnette ; l'écran de connexion et la caisse restent Ardoise.
+const ASSO_APP_NAME = 'Jetonnette';
 let manifestKey = null, manifestBlob = null;
 function useManifest(org, cardPath) {
   const link = document.querySelector?.('link[rel=manifest]');
-  const name = cardPath ? (org?.name ? `${org.name} - Ma carte` : 'Ma carte') : 'Ardoise';
-  const key = cardPath ? name + cardPath + (org?.logo?.length ?? 0) : null;
+  const name = cardPath ? (org?.name ? `${org.name} - Ma carte` : 'Ma carte')
+    : (session ? session.mode === 'asso' : HOST_MODE === 'asso' || /^#\/(jetonnette|inscription)/.test(location.hash)) ? ASSO_APP_NAME : 'Ardoise';
+  const key = cardPath ? name + cardPath + (org?.logo?.length ?? 0) : name;
   if (!link || key === manifestKey) return;
   manifestKey = key;
   document.title = name;
@@ -1519,13 +1623,17 @@ function useManifest(org, cardPath) {
     if (manifestKey !== key) return; // la page a changé pendant le dessin de l'icône
     if (manifestBlob) URL.revokeObjectURL(manifestBlob);
     manifestBlob = null;
-    touch?.setAttribute('href', icon ?? 'icon.png');
-    if (!cardPath) { link.href = 'manifest.webmanifest'; return; }
+    const own = !!cardPath || name === ASSO_APP_NAME; // icône Jetonnette : carte d'un participant (sans logo d'asso) ou équipe d'une asso
+    touch?.setAttribute('href', icon ?? (own ? 'jetonnette-192.png' : 'icon.png'));
+    if (!cardPath && name === 'Ardoise') { link.href = 'manifest.webmanifest'; return; }
     link.href = manifestBlob = URL.createObjectURL(new Blob([JSON.stringify({
-      id: base + '?carte', name, short_name: name,
-      start_url: location.origin + location.pathname + cardPath, scope: base, display: 'standalone',
-      background_color: '#1c1917', theme_color: '#1c1917',
+      id: base + (cardPath ? '?carte' : ''), name, short_name: name,
+      start_url: location.origin + location.pathname + (cardPath ?? '#/jetonnette'), // l'app Jetonnette s'ouvre sur sa connexion scope: base, display: 'standalone',
+      // Couleurs de l'app (fond gris clair, menu blanc) : sur Android, la barre d'état et la barre de
+      // navigation prennent ces couleurs ; l'ancien brun foncé faisait une bande sombre en haut et en bas.
+      background_color: '#ffffff', theme_color: '#f2f2f7',
       icons: icon ? [{ src: icon, sizes: '192x192', type: 'image/png' }]
+        : own ? [{ src: base + 'jetonnette-192.png', sizes: '192x192', type: 'image/png' }, { src: base + 'jetonnette-512.png', sizes: '512x512', type: 'image/png' }]
         : [{ src: base + 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: base + 'icon.png', sizes: '512x512', type: 'image/png' }],
     })], { type: 'application/manifest+json' }));
   };
@@ -1565,7 +1673,8 @@ function viewWallet(token, code) {
     ${installHtml()}
     ${CONFIG.url ? cardHistHtml({ card: cached?.card }) : ''}
     ${others.length ? `<p class="sub" style="margin:16px 0 0">Autres cartes sur ce téléphone : ${others.map(c => `<a href="#/w/${c.token}${c.code ? '/' + c.code : ''}">${c.code ?? 'carte'}</a>`).join(' · ')}</p>` : ''}
-    ${CONFIG.url && !session ? '<a class="card-staff" href="#/">Espace association : se connecter</a>' : ''}
+    ${CONFIG.url && !session ? '<a class="card-staff" href="#/jetonnette">Espace association : se connecter</a>' : ''}
+    <a class="card-made" href="associations/" target="_blank" rel="noopener"><img src="jetonnette.svg" alt="" width="18" height="18">Carte Jetonnette · Ton association aussi ?</a>
   </form></div>`;
   launched = true;
   useManifest(org, cardPath(token, code));
@@ -1604,6 +1713,9 @@ img.logo.brand-logo{padding:0;background:none;object-fit:contain}
 .install-actions{display:flex;flex-wrap:wrap;gap:8px}
 .install-actions .btn{flex:1 1 140px}
 .card-staff{display:block;margin-top:20px;color:var(--text-2);font-size:13px}
+.card-made{display:inline-flex;align-items:center;gap:7px;margin-top:14px;color:var(--text-2);font-size:13px;text-decoration:none}
+.card-made img{border-radius:5px}
+.card-made:hover{color:var(--accent)}
 .brand-sq{width:28px;height:28px;flex:none;border-radius:8px;object-fit:contain}
 .brand-pick{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:8px}
 .brand-prev{display:grid;place-items:center;width:72px;height:72px;border-radius:18px;background:var(--fill-2);color:var(--text-3);overflow:hidden}
@@ -1697,6 +1809,7 @@ img.logo.brand-logo{padding:0;background:none;object-fit:contain}
 .report tr.b td,.report tfoot td{font-weight:700}
 .report tfoot td{border-top:1px solid #111;border-bottom:0}
 .report ul{margin:0;padding-left:20px}
+.report .r-note{margin:6px 0 0;color:#555;font-size:12px}
 .report .r-foot{margin:28px 0 0;padding-top:10px;border-top:1px solid #ddd;color:#555;font-size:12px}
 @media (max-width:759px){.report{padding:22px 16px;font-size:13px}.report td,.report th{padding:6px 4px}}
 @media print{@page{margin:14mm}html,body,.app,#app,.report-page{background:#fff!important}.report-page{padding:0}.report{max-width:none;margin:0;padding:0;box-shadow:none;border-radius:0}.app.no-rail,.app{display:block}}
@@ -1782,7 +1895,8 @@ img.logo.brand-logo{padding:0;background:none;object-fit:contain}
 const ASSO = {
   // Un poste « stand » ne fait qu'encaisser : un seul onglet, pas de cartes, synthèse, bilan ni configuration.
   get TABS() { return isAccueil() ? ['', 'cartes', 'synthese', 'bilan', 'config'] : ['']; },
-  railKey: () => 'asso-' + (assoDevice()?.role ?? 'setup'),
+  // Le logo en fait partie : arrivé par la synchro après le premier affichage, il doit remplacer l'icône Jetonnette.
+  railKey: () => 'asso-' + (assoDevice()?.role ?? 'setup') + ':' + (assoBrand().logo ?? ''),
   ui: { q: '', day: null },
   cart: loadCart(),
   rail() {
@@ -1802,7 +1916,7 @@ const ASSO = {
     if (!isAccueil()) return viewStand();
     // « produits » : ancienne adresse de l'onglet Configuration, gardée pour les favoris.
     if (route === 'rapport') return viewReport(id);
-    document.title = 'Ardoise';
+    document.title = ASSO_APP_NAME;
     ({ cartes: viewCards, synthese: viewSynthese, config: viewAssoProducts, produits: viewAssoProducts, bilan: viewBilan }[route] ?? viewStand)();
   },
   renderWalletList,
@@ -1816,6 +1930,7 @@ const ASSO = {
     assoPayDirect: () => payDirectSheet(),
     assoSales: () => salesSheet(),
     assoCsv: t => isAccueil() && reportCsv(t.dataset.key),
+    assoSeason: () => isAccueil() && seasonSheet(),
     assoFree: () => directPayAllowed() && freeAmountSheet(),
     assoNewCard: () => isAccueil() && newCardSheet(),
     assoTopupFlow: () => isAccueil() && topupFlow(),

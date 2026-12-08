@@ -12,7 +12,7 @@ web
 - **Associations** qui organisent des événements (buvette, stands de nourriture) : des bénévoles tiennent un poste d'*Accueil* (création et recharge des cartes) ou un *stand* (débit des consommations), sur leurs propres tablettes ou téléphones, avec un seul identifiant partagé par l'association.
 - **Participants** aux événements associatifs : ils ne créent pas de compte ; leur carte est un QR code sur leur téléphone (ou imprimé), avec un code à 4 chiffres en secours.
 
-Cible commerciale : Ardoise est destinée à être proposée à d'autres bars et associations. Le bar de l'auteur sert de terrain d'essai.
+Cible commerciale : d'abord les associations, avec Jetonnette (inscription en ligne et abonnement). La caisse Ardoise n'est pas vendue en libre-service : un logiciel de caisse vendu à un commerce soumis à la TVA doit être certifié (NF525 ou équivalent) ; ses comptes se créent à la main. Le bar de l'auteur sert de terrain d'essai.
 
 ## Product Purpose
 
@@ -43,21 +43,21 @@ Face aux terminaux de paiement et aux systèmes cashless de festival :
 ## Capabilities and Constraints
 
 - Application web installable (PWA), hors ligne d'abord, synchronisée avec Supabase ; hébergement statique (Cloudflare Pages).
-- Pas de framework ni d'étape de compilation : `index.html` (caisse), `asso.js` (mode associatif), bibliothèques QR copiées localement dans `vendor/`.
+- Pas de framework ni d'étape de compilation : `public/index.html` (caisse), `public/asso.js` (mode associatif), `public/compte.js` (inscription), bibliothèques QR copiées localement dans `public/vendor/` ; seul `public/` est publié.
 - Identifiants sans e-mail (`identifiant@ardoise.local`), comptes créés par l'installateur ; inscription autonome et abonnement payant prévus mais pas encore conçus.
 - Mode associatif : un solde peut passer temporairement sous zéro après des ventes simultanées hors ligne ; un plafond réglable borne ce dépassement.
 - Recharge réservée aux postes configurés comme Accueil ; remboursement en espèces activable par association.
 - Vocabulaire : ardoise, note, règlement, encours, caisse ouverte / fermée ; carte, recharge, débit, poste, Accueil, stand, bilan.
-- Non décidé : prix et formule d'abonnement ; parcours d'inscription autonome ; affichage du solde sur la page publique du participant.
+- Tarifs Jetonnette validés le 7 décembre 2026 : essai 30 jours, pass événement 25 € (7 jours, déduit de la saison prise dans l'année), saison 99 €/an ; tarifs caisse encore proposés (9 €/mois ou 90 €/an). Inscription autonome et abonnement en cours sur la branche `paywall-inscription` ; paiement Stripe pas encore branché.
 
 ## Brand Commitments
 
-- Nom : **Ardoise**. Monogramme « A ».
+- Nom : **Ardoise** pour le mode caisse (monogramme « A »). Le mode associatif s'appelle **Jetonnette** (choisi le 7 décembre 2026), présenté comme « un outil Ardoise » ; l'écran de connexion, commun aux deux, reste Ardoise.
 - Langue : français, tutoiement (« Connecte-toi », « Choisis ton mot de passe »).
 
 ## Evidence on Hand
 
-- Aucun client, témoignage, chiffre d'usage ni tarif à ce jour : ne pas en inventer.
+- Aucun client, témoignage ni chiffre d'usage à ce jour : ne pas en inventer.
 - Seul usage réel : le bar de l'auteur (mode caisse).
 
 ## Product Principles

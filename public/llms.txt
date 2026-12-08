@@ -1,0 +1,22 @@
+# Ardoise et Jetonnette
+
+> Deux outils web français, installables sur téléphone et tablette, qui fonctionnent sans réseau. Ardoise tient les ardoises des clients d'un bar. Jetonnette, pour les associations, remplace les tickets et jetons papier des buvettes et stands par une carte QR prépayée sur le téléphone des participants, sans terminal ni bracelet.
+
+## Jetonnette (associations)
+
+- Public : associations qui tiennent une buvette ou des stands lors d'événements (comité des fêtes, APE, club sportif, loto, kermesse, fête de village, marché de Noël).
+- Fonctionnement : la carte est rechargée à l'accueil (espèces ou CB), débitée aux stands par les bénévoles qui scannent le QR avec leur téléphone, et le solde restant est conservé pour l'événement suivant ou remboursé.
+- Hors ligne : les stands continuent de vendre sans réseau ; tout se synchronise au retour de la connexion.
+- Comptabilité : chaque mouvement est enregistré, rien ne s'efface ; bilan par soirée ou par événement en PDF et CSV, et bilan de saison pour l'assemblée générale (par événement, comparaison avec la saison précédente, soldes des cartes).
+- Tarifs : essai gratuit 30 jours sans carte bancaire, pass événement 25 € (7 jours, déduit de la saison prise dans l'année), saison 99 € par an ; aucune commission sur les ventes.
+- Langue : français.
+
+## Pages
+
+- [Jetonnette, pour les associations](https://ardoisebar.pages.dev/associations/): présentation, déroulé d'une soirée, questions fréquentes, comparaison avec tickets papier et bracelets, tarifs.
+- [Version texte de la page Jetonnette](https://ardoisebar.pages.dev/associations/index.md): le même contenu en Markdown.
+
+## Application
+
+- [Démo sans inscription](https://ardoisebar.pages.dev/#/demo) : une association fictive déjà remplie, sur l'appareil seulement.
+- [Se connecter à Jetonnette](https://ardoisebar.pages.dev/#/jetonnette) et [créer le compte d'une association](https://ardoisebar.pages.dev/#/inscription) : l'inscription en ligne est réservée à Jetonnette.
