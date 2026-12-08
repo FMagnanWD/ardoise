@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Jetonnette · flyer A5</title>
+<!-- Flyer A5 recto-verso. Avant d'imprimer : remplacer le contact (classe .todo), puis
+     lancer marketing/generer-pdf.sh. Marges de 6 mm : imprimable sans fond perdu. -->
+<style>
+@font-face{font-family:"Archivo";src:url(archivo-wdth.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
+@page{size:148mm 210mm;margin:0}
+:root{--ground:#f2f2f7;--ink:#0b0b0f;--ink-2:#45454d;--ink-3:#6c6c74;--accent:#5e5ce6;--accent-ink:#3f3dc4;--ticket:#ffd60a;--ticket-edge:#d9b400;--ticket-ink:#4d3f00;--ok:#187a42;
+  --display:"Archivo",-apple-system,"Helvetica Neue",Arial,sans-serif;--text:-apple-system,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{background:#fff;color:var(--ink);font:400 10.5pt/1.45 var(--text);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{width:148mm;height:210mm;padding:7mm;position:relative;overflow:hidden;page-break-after:always;display:flex;flex-direction:column}
+.page:last-child{page-break-after:auto}
+h1,h2,h3{font-family:var(--display);letter-spacing:-.02em}
+.brand{display:flex;align-items:center;gap:2.5mm;font:800 15pt/1 var(--display);font-stretch:105%}
+.brand img{width:9mm;height:9mm}
+.brand small{font:600 9pt var(--text);color:var(--ink-3);letter-spacing:0}
+
+/* Recto */
+.hero{flex:1;margin-top:5mm;border-radius:6mm;background:var(--ground);padding:7mm 6mm 0;position:relative;overflow:hidden}
+.hero h1{font-size:27pt;line-height:.98;font-weight:800;font-stretch:106%;max-width:110mm}
+.hero .lead{margin-top:4mm;font-size:11pt;color:var(--ink-2);max-width:66mm}
+.stage{position:absolute;left:0;right:0;bottom:-4mm;height:86mm}
+.strip{position:absolute;left:5mm;top:44mm;display:flex;transform:rotate(-6deg)}
+.tk{width:22mm;height:22mm;background:var(--ticket);color:var(--ticket-ink);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1mm;font:800 9pt/1 var(--display);font-stretch:72%;text-transform:uppercase;
+  -webkit-mask:radial-gradient(circle 1.6mm at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 1.6mm at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}
+.tk+.tk{border-left:.5mm dashed var(--ticket-edge)}
+.tk small{font:700 6pt/1 var(--display);letter-spacing:.06em}
+.phone{position:absolute;right:8mm;top:0;width:52mm;height:100mm;border-radius:8mm;background:var(--ink);padding:2mm}
+.screen{height:100%;border-radius:6.4mm;background:#fff;padding:5mm 3.5mm;text-align:center}
+.org{font-weight:700;font-size:7.5pt;color:var(--ink-2)}
+.who{margin-top:2mm;font-size:6.5pt;color:var(--ink-3)}
+.bal{font:800 17pt/1 var(--display);margin:1mm 0 3mm}
+.screen img{width:36mm;height:36mm}
+.code{margin-top:1.5mm;font:800 11pt/1 var(--display);font-stretch:80%;letter-spacing:.25em}
+.paid{margin-top:3mm;border-radius:2.5mm;background:var(--ok);color:#fff;padding:2.5mm 1mm;font:800 9pt/1.1 var(--display)}
+.paid small{display:block;font:600 6pt var(--text);margin-top:.8mm}
+.points{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm;margin-top:5mm}
+.points div{border-radius:4mm;background:var(--ground);padding:3.5mm}
+.points b{display:block;font:800 10.5pt/1.15 var(--display);font-stretch:96%}
+.points span{display:block;margin-top:1mm;font-size:8.5pt;color:var(--ink-2);line-height:1.35}
+.cta{display:flex;align-items:center;gap:5mm;margin-top:5mm;border-radius:5mm;background:var(--accent);color:#fff;padding:4.5mm 5mm}
+.cta .qr{width:25mm;height:25mm;flex:none;border-radius:2mm;background:#fff;padding:1mm}
+.cta .qr img{width:100%;height:100%;display:block}
+.cta b{display:block;font:800 15pt/1.05 var(--display);font-stretch:104%}
+.cta span{display:block;margin-top:1.5mm;font-size:9pt}
+.cta .url{font:800 11pt var(--display);margin-top:2mm;letter-spacing:.01em}
+
+/* Verso */
+.verso h2{font-size:14.5pt;line-height:1.05;font-weight:800;font-stretch:104%;margin:4mm 0 2.2mm}
+.steps{display:grid;gap:1.8mm}
+.step{display:grid;grid-template-columns:16mm 1fr;gap:3mm;align-items:start;border-radius:4mm;background:var(--ground);padding:2.3mm 3mm}
+.step time{display:inline-flex;justify-content:center;align-items:center;height:7mm;border-radius:99px;background:var(--ink);color:#fff;font:800 8pt/1 var(--display);font-stretch:85%}
+.step:nth-child(2) time{background:var(--accent)}
+.step:nth-child(4) time{background:var(--ticket);color:var(--ticket-ink)}
+.step b{display:block;font:800 10.5pt/1.2 var(--display)}
+.step span{display:block;margin-top:.5mm;font-size:8.2pt;color:var(--ink-2);line-height:1.3}
+.faq{display:grid;grid-template-columns:1fr 1fr;gap:1.8mm}
+.faq div{border:.3mm solid #e2e2ea;border-radius:4mm;padding:2.3mm 3mm}
+.faq b{display:block;font:800 9.5pt/1.2 var(--display)}
+.faq span{display:block;margin-top:.5mm;font-size:8pt;color:var(--ink-2);line-height:1.3}
+.prices{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2.5mm;margin-top:1mm}
+.prices div{border-radius:4mm;background:var(--ground);padding:2.5mm 3mm}
+.prices div:first-child{background:var(--ink);color:#fff}
+.prices div:first-child span{color:#c9c9d4}
+.prices b{display:block;font:800 9.5pt var(--display)}
+.prices strong{display:block;font:800 15pt/1.1 var(--display);margin-top:1mm}
+.prices span{display:block;font-size:7.8pt;color:var(--ink-2);margin-top:.5mm}
+.foot{margin-top:auto;padding-top:3mm;display:flex;align-items:center;justify-content:space-between;gap:4mm;font-size:8.5pt;color:var(--ink-2)}
+.foot b{color:var(--ink)}
+.todo{background:#fff3b0;outline:.4mm dashed #c9a300;padding:0 1mm;border-radius:1mm}
+.small{font-size:7.5pt;color:var(--ink-3)}
+</style>
+</head>
+<body>
+
+<section class="page recto">
+  <div class="brand"><img src="../public/jetonnette.svg" alt="">Jetonnette <small>pour les associations</small></div>
+  <div class="hero">
+    <h1>Les tickets de buvette, sur le téléphone des participants.</h1>
+    <p class="lead">Une carte QR rechargée à l’accueil, débitée aux stands par les bénévoles, gardée pour la prochaine fête.</p>
+    <div class="stage" aria-hidden="true">
+      <div class="strip"><div class="tk">Boisson<small>N° 0412</small></div><div class="tk">Crêpe<small>N° 0413</small></div><div class="tk">Boisson<small>N° 0414</small></div></div>
+      <div class="phone"><div class="screen">
+        <p class="org">Comité des fêtes</p><p class="who">Carte de Léa · solde</p><p class="bal">10,00 €</p>
+        <img src="qr-jetonnette.svg" alt=""><p class="code">4821</p>
+        <div class="paid">Payé 2,50 €<small>Reste 7,50 € · carte 4821</small></div>
+      </div></div>
+    </div>
+  </div>
+  <div class="points">
+    <div><b>Aucun matériel</b><span>Les téléphones et tablettes des bénévoles suffisent.</span></div>
+    <div><b>Même sans réseau</b><span>Les stands vendent quand le wifi de la salle tombe.</span></div>
+    <div><b>Rien à rendre</b><span>Le solde reste sur la carte pour la fête suivante.</span></div>
+  </div>
+  <div class="cta">
+    <div class="qr"><img src="qr-jetonnette.svg" alt="QR vers jetonnette.fr"></div>
+    <div><b>Essai gratuit 30 jours</b><span>Sans carte bancaire. Assez pour préparer et tenir une première fête.</span><p class="url">jetonnette.fr</p></div>
+  </div>
+</section>
+
+<section class="page verso">
+  <div class="brand"><img src="../public/jetonnette.svg" alt="">Jetonnette</div>
+  <h2>Une soirée avec Jetonnette</h2>
+  <div class="steps">
+    <div class="step"><time>19 h</time><div><b>À l’accueil, on recharge</b><span>Le participant paie en espèces ou en CB, le bénévole crée sa carte, le participant scanne le QR avec son téléphone.</span></div></div>
+    <div class="step"><time>21 h</time><div><b>Aux stands, on scanne</b><span>Le bénévole touche les produits, scanne la carte : « Payé » en grand, ou ce qu’il manque.</span></div></div>
+    <div class="step"><time>Minuit</time><div><b>À la fermeture, on compte</b><span>Bilan de la soirée : recharges, ventes par stand, espèces à compter. En PDF ou dans un tableur.</span></div></div>
+    <div class="step"><time>Après</time><div><b>À la fête suivante, le solde est là</b><span>Pas de tickets restants : chacun retrouve son solde sur sa carte.</span></div></div>
+  </div>
+  <h2>Les questions du bureau</h2>
+  <div class="faq">
+    <div><b>Et sans téléphone ?</b><span>Le code à 4 chiffres de la carte suffit : le stand le tape.</span></div>
+    <div><b>Et pour un loto, une entrée ?</b><span>Encaissement en espèces ou CB sans carte, avec un montant libre.</span></div>
+    <div><b>Une carte perdue ?</b><span>L’accueil la bloque et transfère le solde sur une nouvelle.</span></div>
+    <div><b>Et notre logo ?</b><span>Il s’affiche sur la carte et au centre du QR des participants.</span></div>
+  </div>
+  <h2>Tarifs</h2>
+  <div class="prices">
+    <div><b>Essai</b><strong>0 €</strong><span>30 jours, tout compris</span></div>
+    <div><b>Pass événement</b><strong>25 €</strong><span>7 jours, déduit de la saison</span></div>
+    <div><b>Saison</b><strong>99 €/an</strong><span>événements illimités</span></div>
+  </div>
+  <p class="small" style="margin-top:2mm">Aucune commission sur les ventes ni sur les recharges : l’argent de la buvette reste celui de l’association.</p>
+  <div class="foot">
+    <div><b>jetonnette.fr</b><br>Contact : <span class="todo">ton e-mail ou ton téléphone</span></div>
+    <span class="small">Jetonnette, un outil Ardoise</span>
+  </div>
+</section>
+
+</body>
+</html>

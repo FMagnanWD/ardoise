@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Jetonnette · kit des associations pilotes</title>
+<!-- Trois pages A4 : guide de démarrage, liste du jour J, questionnaire de retour.
+     PDF : marketing/generer-pdf.sh. Pensé pour une imprimante de bureau (fond blanc, peu d'encre). -->
+<style>
+@font-face{font-family:"Archivo";src:url(archivo-wdth.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
+@page{size:210mm 297mm;margin:0}
+:root{--ground:#f2f2f7;--ink:#0b0b0f;--ink-2:#45454d;--ink-3:#6c6c74;--accent:#5e5ce6;--accent-ink:#3f3dc4;--ticket:#ffd60a;--ticket-ink:#4d3f00;--line:#dcdce4;
+  --display:"Archivo",-apple-system,"Helvetica Neue",Arial,sans-serif;--text:-apple-system,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#fff;color:var(--ink);font:400 10pt/1.45 var(--text);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{width:210mm;height:297mm;padding:14mm 15mm 12mm;position:relative;overflow:hidden;page-break-after:always;display:flex;flex-direction:column}
+.page:last-child{page-break-after:auto}
+h1,h2,h3{font-family:var(--display);letter-spacing:-.02em}
+header{display:flex;align-items:center;gap:3mm;padding-bottom:4mm;border-bottom:.4mm solid var(--ink)}
+header img{width:10mm;height:10mm}
+header .t{font:800 13pt/1 var(--display)}
+header .k{margin-left:auto;font:700 8.5pt var(--display);text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3)}
+h1{font-size:24pt;line-height:1.02;font-weight:800;font-stretch:104%;margin:6mm 0 2mm}
+.lead{font-size:11pt;color:var(--ink-2);max-width:160mm}
+h2{font-size:13pt;font-weight:800;margin:5mm 0 2mm}
+p+p{margin-top:1.5mm}
+b{font-weight:700}
+.muted{color:var(--ink-3)}
+footer{margin-top:auto;padding-top:3mm;border-top:.3mm solid var(--line);display:flex;justify-content:space-between;font-size:8pt;color:var(--ink-3)}
+
+/* Guide */
+.steps{display:grid;gap:2.4mm;margin-top:4mm;counter-reset:s}
+.step{display:grid;grid-template-columns:11mm 1fr;gap:4mm;padding:2.8mm 4mm;border:.3mm solid var(--line);border-radius:4mm;break-inside:avoid}
+.step::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:10mm;height:10mm;border-radius:3mm;background:var(--accent);color:#fff;font:800 13pt/1 var(--display)}
+.step h3{font-size:11.5pt;font-weight:800}
+.step p,.step li{color:var(--ink-2);font-size:9.6pt}
+.step ul{margin:1mm 0 0 4.5mm}
+.step li+li{margin-top:.6mm}
+.path{display:inline-block;padding:0 1.6mm;border-radius:1.5mm;background:var(--ground);color:var(--ink);font-weight:600;white-space:nowrap}
+.tip{margin-top:3mm;padding:3.5mm 4mm;border-radius:4mm;background:#fff8d6;border:.3mm solid #e8cf5a;font-size:9.6pt;color:var(--ticket-ink)}
+
+/* Liste du jour J */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-top:3mm}
+.check{list-style:none;display:grid;gap:2mm}
+.check li{display:grid;grid-template-columns:5mm 1fr;gap:2.5mm;font-size:9.8pt;color:var(--ink-2);break-inside:avoid}
+.check li::before{content:"";width:4.2mm;height:4.2mm;border:.4mm solid var(--ink);border-radius:1mm;margin-top:.4mm}
+.check b{color:var(--ink)}
+.if{display:grid;gap:2mm}
+.if div{padding:2.8mm 3.5mm;border-radius:3mm;background:var(--ground);font-size:9.6pt;color:var(--ink-2)}
+.if b{display:block;color:var(--ink);font-family:var(--display);font-weight:800;font-size:10pt}
+.notes{flex:1;min-height:30mm;margin-top:2mm;border:.3mm solid var(--line);border-radius:3mm;background:repeating-linear-gradient(#fff 0 7.4mm,var(--line) 7.4mm 7.7mm)}
+
+/* Questionnaire */
+.q{margin-top:3.2mm;break-inside:avoid}
+.q > b{display:block;font-size:10pt}
+.line{height:7mm;border-bottom:.3mm solid var(--ink-3)}
+.line.two{height:14mm;background:linear-gradient(transparent 6.7mm,var(--ink-3) 6.7mm 7mm,transparent 7mm)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:2mm 6mm}
+.scale{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4mm;padding:1.6mm 0;border-bottom:.3mm solid var(--line);font-size:9.6pt;color:var(--ink-2)}
+.scale span:last-child{display:flex;gap:2.2mm;font:700 9pt var(--display);color:var(--ink)}
+.scale i{display:inline-grid;place-items:center;width:6.2mm;height:6.2mm;border:.35mm solid var(--ink);border-radius:50%;font-style:normal}
+.opts{display:flex;flex-wrap:wrap;gap:2mm 5mm;margin-top:1.2mm;font-size:9.6pt;color:var(--ink-2)}
+.opts span::before{content:"";display:inline-block;width:3.6mm;height:3.6mm;border:.35mm solid var(--ink);border-radius:.8mm;margin-right:1.6mm;vertical-align:-.6mm}
+.consent{margin-top:4mm;padding:3mm 4mm;border-radius:3mm;background:var(--ground);font-size:9pt;color:var(--ink-2)}
+</style>
+</head>
+<body>
+
+<!-- 1. Guide de démarrage -->
+<section class="page">
+  <header><img src="../public/jetonnette.svg" alt=""><span class="t">Jetonnette</span><span class="k">Kit pilote · 1/3</span></header>
+  <h1>Lancer Jetonnette pour votre fête</h1>
+  <p class="lead">Compter une heure pour tout préparer, la semaine d’avant. Un seul compte pour toute l’association : chaque bénévole s’y connecte depuis son téléphone ou sa tablette.</p>
+  <div class="steps">
+    <div class="step"><div><h3>Créer le compte de l’association</h3>
+      <p>Sur <b>jetonnette.fr</b> → « Essayer 30 jours gratuitement » : une adresse e-mail et un mot de passe. Ce sont les identifiants de toute l’association ; le mot de passe sert aussi à repasser un appareil en Accueil, gardez-le pour le bureau.</p></div></div>
+    <div class="step"><div><h3>Mettre un premier appareil en Accueil</h3>
+      <p>Connectez-vous, puis sur l’écran <span class="path">Ce poste</span> choisissez <b>Accueil</b>. C’est le poste qui crée et recharge les cartes, et qui gère la configuration et le bilan.</p></div></div>
+    <div class="step"><div><h3>Configurer, dans l’onglet <span class="path">Configuration</span></h3>
+      <ul>
+        <li><span class="path">Réglages → Association</span> : le nom et le logo, affichés sur la carte des participants et au centre de leur QR.</li>
+        <li><span class="path">Stands</span> → « Ajouter » : un stand par point de vente (Buvette, Crêpes, Grillades…).</li>
+        <li><span class="path">Événements</span> → « Nouvel événement » : le nom et les dates. Pour un loto ou une entrée payante, cochez <b>Encaissement sans carte</b> (espèces ou CB, montant libre).</li>
+        <li><span class="path">Carte</span> → « Produit » : chaque produit et son prix.</li>
+        <li><span class="path">Réglages → Plafond hors ligne et remboursement</span> : jusqu’où un solde peut descendre si le réseau coupe, et si l’accueil peut rembourser en espèces.</li>
+      </ul></div></div>
+    <div class="step"><div><h3>Préparer l’appareil de chaque stand</h3>
+      <p>Le bénévole ouvre l’adresse de l’app, se connecte avec les identifiants de l’association, et choisit <b>son stand</b> sur l’écran <span class="path">Ce poste</span>. Sur iPhone : <span class="path">Partager → Sur l’écran d’accueil</span> pour garder l’icône.</p></div></div>
+    <div class="step"><div><h3>Faire une répétition la veille</h3>
+      <p>À l’accueil, créez une carte test et scannez son QR avec un téléphone. Vendez un produit à chaque stand, annulez une vente, puis regardez le <span class="path">Bilan</span>. Refaites une vente en <b>mode avion</b> : elle doit passer, marquée « hors ligne ».</p></div></div>
+    <div class="step"><div><h3>Après la fête</h3>
+      <p>Attendez que chaque appareil affiche <b>« À jour »</b> avant de le ranger. Le bilan de la soirée ou de l’événement s’exporte depuis <span class="path">Bilan</span> ou <span class="path">Synthèse</span> → « Exporter » : PDF pour l’assemblée générale, CSV pour le tableur. Les soldes restent sur les cartes pour la fête suivante.</p></div></div>
+  </div>
+  <p class="tip"><b>Le jour J</b>, gardez la liste de la page suivante à l’accueil. En cas de doute pendant la fête : rien ne s’efface, toute erreur se corrige par « Annuler », et l’annulation reste visible dans le bilan.</p>
+  <footer><span>Jetonnette · jetonnette.fr</span><span>Kit pilote · guide de démarrage</span></footer>
+</section>
+
+<!-- 2. Liste du jour J -->
+<section class="page">
+  <header><img src="../public/jetonnette.svg" alt=""><span class="t">Jetonnette</span><span class="k">Kit pilote · 2/3</span></header>
+  <h1>Le jour J</h1>
+  <p class="lead">À garder à l’accueil. Cocher au fur et à mesure.</p>
+  <div class="cols">
+    <div>
+      <h2>Avant l’ouverture</h2>
+      <ul class="check">
+        <li><span><b>Appareils chargés</b>, avec chargeurs ou batteries externes à chaque stand.</span></li>
+        <li><span>Chaque appareil <b>connecté et sur son poste</b> (Accueil ou le bon stand).</span></li>
+        <li><span>L’<b>événement</b> est aux bonnes dates ; les <b>produits et prix</b> sont justes.</span></li>
+        <li><span><b>Fond de caisse</b> en espèces à l’accueil ; terminal CB prêt s’il y en a un.</span></li>
+        <li><span>Une <b>vente test</b> sur chaque stand, puis « Annuler ».</span></li>
+        <li><span>Luminosité des écrans au maximum, mise en veille longue.</span></li>
+        <li><span>Une affiche à l’accueil : « Ici, on paie avec une carte Jetonnette ».</span></li>
+      </ul>
+      <h2>Après la fermeture</h2>
+      <ul class="check">
+        <li><span>Chaque appareil affiche <b>« À jour »</b> (sinon, le remettre sur le réseau).</span></li>
+        <li><span>Compter les <b>espèces par poste</b> et comparer avec « Espèces à compter » du bilan.</span></li>
+        <li><span>Regarder « <b>Cartes à régulariser</b> » s’il y a eu une coupure de réseau.</span></li>
+        <li><span><b>Exporter</b> le bilan (PDF ou CSV) pour le trésorier.</span></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Si… pendant la fête</h2>
+      <div class="if">
+        <div><b>Le réseau coupe</b>On continue : les ventes passent, marquées « hors ligne », et se synchronisent au retour du réseau.</div>
+        <div><b>Une carte est refusée</b>L’écran affiche ce qu’il manque : retirer un article ou envoyer la personne recharger à l’accueil.</div>
+        <div><b>Un participant n’a pas de téléphone</b>Notez-lui le code à 4 chiffres de sa carte : le stand le tape à la place du QR.</div>
+        <div><b>Une carte est perdue</b>L’accueil la retrouve par le prénom ou le code, la bloque, et transfère le solde sur une nouvelle carte.</div>
+        <div><b>Une erreur de vente</b>« Annuler » juste après le paiement, ou plus tard depuis l’historique de la carte (accueil) ou « Dernières ventes » (vente sans carte).</div>
+        <div><b>Un stand doit passer en Accueil</b>« Changer de poste », avec le mot de passe du compte.</div>
+      </div>
+    </div>
+  </div>
+  <h2>Remarques de la soirée</h2>
+  <div class="notes"></div>
+  <footer><span>Jetonnette · jetonnette.fr</span><span>Kit pilote · liste du jour J</span></footer>
+</section>
+
+<!-- 3. Questionnaire de retour -->
+<section class="page">
+  <header><img src="../public/jetonnette.svg" alt=""><span class="t">Jetonnette</span><span class="k">Kit pilote · 3/3</span></header>
+  <h1>Votre avis après la fête</h1>
+  <p class="lead">Cinq minutes, de préférence le lendemain. Vos réponses servent à améliorer Jetonnette.</p>
+  <div class="grid2">
+    <div class="q"><b>Association</b><div class="line"></div></div>
+    <div class="q"><b>Événement et date</b><div class="line"></div></div>
+    <div class="q"><b>Nombre de participants (environ)</b><div class="line"></div></div>
+    <div class="q"><b>Nombre de cartes créées / de stands</b><div class="line"></div></div>
+  </div>
+  <div class="q"><b>Appareils utilisés</b><div class="opts"><span>iPhone</span><span>Android</span><span>iPad / tablette</span><span>Ordinateur</span></div></div>
+  <div class="q"><b>De 1 (pas du tout) à 5 (tout à fait)</b>
+    <div class="scale"><span>La préparation était simple</span><span><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></span></div>
+    <div class="scale"><span>Les bénévoles ont pris l’outil en main sans aide</span><span><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></span></div>
+    <div class="scale"><span>Les files d’attente allaient plus vite qu’avec des tickets</span><span><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></span></div>
+    <div class="scale"><span>Les participants ont bien accueilli la carte sur téléphone</span><span><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></span></div>
+    <div class="scale"><span>Le bilan a suffi au trésorier</span><span><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></span></div>
+  </div>
+  <div class="q"><b>Ce qui a coincé (réseau, écran, un geste pas clair…)</b><div class="line two"></div></div>
+  <div class="q"><b>Ce qui vous a le plus servi</b><div class="line"></div></div>
+  <div class="q"><b>Pour la prochaine fête, vous utiliseriez…</b><div class="opts"><span>Jetonnette, pass événement</span><span>Jetonnette, saison</span><span>les tickets papier</span><span>autre chose</span></div></div>
+  <div class="q"><b>Vous recommanderiez Jetonnette à une autre association ? Laquelle ?</b><div class="line"></div></div>
+  <div class="consent">
+    <div class="opts" style="margin:0"><span>Nous acceptons que notre avis soit cité sur jetonnette.fr, avec le nom de l’association.</span></div>
+    <div class="opts"><span>Nous acceptons que notre logo y figure.</span></div>
+    <p style="margin-top:2mm">Nom et fonction de la personne qui répond : ______________________________ &nbsp; Signature : ______________</p>
+  </div>
+  <footer><span>Jetonnette · jetonnette.fr</span><span>Kit pilote · questionnaire de retour</span></footer>
+</section>
+
+</body>
+</html>
