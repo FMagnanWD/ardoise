@@ -886,7 +886,7 @@ function catalogPane(c) {
       <div class="grow"><h2>${esc(c.name)}</h2><span class="sub">${past ? 'Correction de la note du ' : 'Note du '}${dayLabel(date)}</span></div>
       ${open ? `<span class="chip green"><i class="pulse"></i>Caisse ouverte · ${hm(open.openedAt)}</span>` : `<span class="chip">${icon('lock')}Caisse fermée</span>`}</div>
     ${past ? `<div class="banner">${icon('clock')}<span>Tu modifies une ancienne note.</span><button class="btn sm" data-act="current">Note en cours</button></div>`
-      : open ? '' : `<div class="banner soft">${icon('unlock')}<span>La caisse s’ouvrira au premier produit ajouté.</span></div>`}
+      : open ? '' : `<div class="banner soft">${icon('unlock')}<span>La caisse s’ouvrira à la première consommation notée.</span></div>`}
     <div class="tiles">
       ${products().map(p => `<button class="tile" data-act="add" data-id="${p.id}" style="--h:${hueFor(p)}"><span class="emo">${emojiFor(p)}</span><span class="nm">${esc(p.name)}</span><span class="pr">${eur(p.price)}</span>${counts[p.id] ? `<b class="cnt">${counts[p.id]}</b>` : ''}</button>`).join('')}
       <button class="tile free" data-act="free"><span class="emo">${icon('plus')}</span><span class="nm">Montant libre</span><span class="pr">Autre montant</span></button>
@@ -902,7 +902,7 @@ function ticketPane(c) {
       <span class="stepper"><button data-act="dec" data-g="${i}" aria-label="Moins">${icon('minus')}</button><span>${g.qty}</span><button data-act="inc" data-g="${i}" aria-label="Plus">${icon('plus')}</button></span>
       <b class="lt">${eur(g.price * g.qty)}</b></li>`).join('')}</ul>
     <details class="times"><summary>${icon('clock')}Détail horaire</summary>${items.map(e => `<p><span>${hm(e.at)}</span><span>${e.qty > 1 ? e.qty + ' × ' : ''}${esc(e.label)}</span><span>${eur(e.price * e.qty)}</span></p>`).join('')}</details>`
-    : `<div class="t-empty">${icon('receipt')}<p>Note vide</p><span>Touche un produit pour l’ajouter.</span></div>`;
+    : `<div class="t-empty">${icon('receipt')}<p>Note vide</p><span>Touche un produit pour le noter.</span></div>`;
   const hist = `<div class="t-title"><span>Notes</span></div>
     <div class="hlist">${[...a.days].reverse().map(d => `<button class="hrow" data-act="goto" data-date="${d.date}">
       <span class="grow"><span class="nm">${dayLabel(d.date)}</span><span class="sub">${hm(d.items[0].at)}–${hm(d.items.at(-1).at)} · ${summary(d.items)}</span></span>
@@ -918,7 +918,7 @@ function ticketPane(c) {
     <div class="t-foot">
       <div class="sum"><span>Cette note</span><b>${eur(day?.total ?? 0)}</b></div>
       <div class="sum big ${a.balance > 0 ? 'due' : ''}"><span>${a.balance < 0 ? 'Avoir' : 'Reste dû'}</span><b>${eur(Math.abs(a.balance))}</b></div>
-      <button class="btn primary xl" data-act="pay">${icon('coin')}Encaisser</button>
+      <button class="btn ${a.balance > 0 ? 'primary ' : ''}xl" data-act="pay">${icon('coin')}${a.balance > 0 ? `Encaisser ${eur(a.balance)}` : 'Encaisser'}</button>
     </div>
   </section>`;
 }
@@ -941,7 +941,7 @@ function viewCaisse() {
     const st = serviceStats(open);
     hero = `<section class="hero open"><div class="top"><i class="pulse"></i>Caisse ouverte</div><h2>Depuis ${when(open.openedAt)}</h2>
       ${Date.now() - open.openedAt > 16 * 3600e3 ? '<p class="warn">Ouverte depuis plus de 16 h : pense à la fermer.</p>' : ''}
-      <div class="kpis"><div class="kpi"><span>Consommé</span><b>${eur(st.consumed)}</b></div><div class="kpi"><span>Encaissé</span><b>${eur(st.cashed)}</b></div><div class="kpi"><span>Clients servis</span><b>${st.clientIds.length}</b></div></div>
+      <div class="kpis"><div class="kpi"><span>Noté</span><b>${eur(st.consumed)}</b></div><div class="kpi"><span>Encaissé</span><b>${eur(st.cashed)}</b></div><div class="kpi"><span>Clients servis</span><b>${st.clientIds.length}</b></div></div>
       <div class="actions"><a class="btn" href="#/ticket/${open.id}">${icon('receipt')}Ticket en cours</a><button class="btn light" data-act="closeCaisse">${icon('lock')}Fermer la caisse</button></div></section>`;
   } else {
     hero = `<section class="hero"><div class="top muted">${icon('lock')}Caisse fermée</div><h2>Prêt pour la soirée ?</h2>
@@ -956,7 +956,7 @@ function viewCaisse() {
   app.innerHTML = `<div class="page"><div class="page-head"><h1>Caisse</h1></div>${hero}
     <div class="kpi ${enc > 0 ? 'bad' : ''}"><span>Encours clients · total restant dû</span><b>${eur(enc)}</b></div>
     <div class="section-head"><h2>Historique</h2><div class="monthnav"><button class="iconbtn" data-act="month" data-d="-1" aria-label="Mois précédent">${icon('back')}</button><span>${monthLabel(m)}</span><button class="iconbtn" data-act="month" data-d="1" aria-label="Mois suivant">${icon('chev')}</button></div></div>
-    <div class="kpis"><div class="kpi"><span>Consommé</span><b>${eur(sum(ents, e => e.price * e.qty))}</b></div>
+    <div class="kpis"><div class="kpi"><span>Noté</span><b>${eur(sum(ents, e => e.price * e.qty))}</b></div>
       <div class="kpi"><span>Encaissé</span><b>${eur(sum(pays, p => p.amount))}</b>${byMode.length ? `<small>${byMode.map(([mo, v]) => `${mo} ${eur(v)}`).join(' · ')}</small>` : ''}</div></div>
     ${services.map(s => {
       const st = serviceStats(s);
@@ -982,7 +982,7 @@ function viewReceipt(id) {
     <div class="tc"><b>ARDOISE</b><br>Rapport de caisse</div><hr>
     ${L('Caisse du', shortDate(s.date))}${L('Ouverture', when(s.openedAt))}${L('Fermeture', s.closedAt ? when(s.closedAt) : 'en cours')}<hr>
     <b>Ventes</b>${st.sales.map(g => L(`${g.qty} × ${esc(g.label)}`, num(g.qty * g.price))).join('') || '<div class="muted">Aucune</div>'}
-    ${L('Total consommé', num(st.consumed), 'tb')}<hr>
+    ${L('Total noté', num(st.consumed), 'tb')}<hr>
     <b>Encaissements</b>${st.byMode.map(([mo, v]) => L(mo, num(v))).join('') || '<div class="muted">Aucun</div>'}
     ${L('Total encaissé', num(st.cashed), 'tb')}
     ${s.float != null || s.counted != null ? `<hr><b>Espèces</b>${L('Fond de caisse', num(s.float ?? 0))}${L('Espèces encaissées', num(st.cash))}${L('Attendu en caisse', num(expected), 'tb')}
@@ -1105,23 +1105,23 @@ const actions = {
     withNote((date, serviceId) => {
       const e = pushEntry({ date, serviceId, productId: p.id, label: p.name, price: p.price });
       $(`.tile[data-id="${p.id}"]`)?.classList.add('hit');
-      toast(`${emojiFor(p)} ${esc(p.name)} ajouté à ${esc(clientName(e.clientId))}`, undoEntry(e));
+      toast(`Noté : ${emojiFor(p)} ${esc(p.name)} sur l’ardoise de ${esc(clientName(e.clientId))}`, undoEntry(e));
     });
   },
   free: () => withNote((date, serviceId) => {
     const f = sheet({
       title: 'Montant libre',
       body: `${keypad('amount', 0)}<label class="f"><input name="label" placeholder="Libellé (facultatif)"></label>`,
-      ok: 'Ajouter',
+      ok: 'Noter',
       onOk: fd => {
         const price = +fd.get('amount');
         if (!price) return false;
         const e = { id: uid(), clientId: cid(), date, serviceId, productId: null, label: fd.get('label').trim() || 'Divers', price, qty: 1, at: Date.now() };
         db.entries.push(e);
-        toast(`${esc(e.label)} ${eur(price)} ajouté à ${esc(clientName(e.clientId))}`, undoEntry(e));
+        toast(`Noté : ${esc(e.label)} ${eur(price)} sur l’ardoise de ${esc(clientName(e.clientId))}`, undoEntry(e));
       },
     });
-    f.onAmount = c => { $('#okBtn').textContent = c ? `Ajouter ${eur(c)}` : 'Ajouter'; };
+    f.onAmount = c => { $('#okBtn').textContent = c ? `Noter ${eur(c)}` : 'Noter'; };
   }),
   inc: t => {
     const last = groupLines(noteItems())[t.dataset.g].items.at(-1);
@@ -1185,7 +1185,7 @@ const actions = {
     const s = openService(), st = serviceStats(s);
     sheet({
       title: 'Fermer la caisse',
-      body: `<div class="sumlist"><div class="sum"><span>Consommé</span><b>${eur(st.consumed)}</b></div>
+      body: `<div class="sumlist"><div class="sum"><span>Noté</span><b>${eur(st.consumed)}</b></div>
         <div class="sum"><span>Encaissé</span><b>${eur(st.cashed)}</b></div>
         ${st.byMode.map(([m, v]) => `<div class="sum"><span>· ${m}</span><span>${eur(v)}</span></div>`).join('')}
         ${s.float != null ? `<div class="sum"><span>Espèces attendues</span><b>${eur(s.float + st.cash)}</b></div>` : ''}</div>

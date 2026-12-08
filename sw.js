@@ -2,7 +2,7 @@
 // Réseau d'abord (pour recevoir les mises à jour), cache si le réseau échoue ou traîne plus de 3 s.
 // cache: 'no-cache' / 'reload' : toujours revalider auprès du serveur, sinon le cache HTTP du navigateur
 // peut resservir un ancien fichier et la mise à jour n'arrive jamais.
-const CACHE = 'ardoise-v15';
+const CACHE = 'ardoise-v15b';
 const FILES = ['./', './index.html', './asso.js', './vendor/qrcode.js', './vendor/jsQR.js', './manifest.webmanifest', './icon.png', './icon-192.png'];
 
 self.addEventListener('install', e => {
